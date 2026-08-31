@@ -19,7 +19,7 @@ bool writePreviewLock(const QString &path) {
         {QStringLiteral("binary_sha256"), QStringLiteral("sha256:") + QString(64, QLatin1Char('a'))},
         {QStringLiteral("configuration_sha256"), QStringLiteral("sha256:") + QString(64, QLatin1Char('b'))},
         {QStringLiteral("runtime_closure_sha256"), QStringLiteral("sha256:") + QString(64, QLatin1Char('c'))},
-        {QStringLiteral("adapter_profile_ids"), QJsonArray{QStringLiteral("ffmpeg.preview.raw-av-v1")}},
+        {QStringLiteral("adapter_profile_ids"), QJsonArray{QStringLiteral("ffmpeg.preview.decode-v1")}},
     };
     const QJsonObject provider{
         {QStringLiteral("role_id"), QStringLiteral("provider.preview")},
@@ -122,7 +122,7 @@ event=arg('--events-fd'); control=0 if '--control-stdin' in sys.argv else arg('-
 request='request:preview:gui-test'; session='session:preview:0123456789abcdef0123456789abcdef'
 revision='sha256:'+'b'*64
 preimage={'project_id':'project:gui-test','revision_id':revision,'content_id':'sha256:'+'c'*64}
-provider={'role_id':'provider.preview','provider_id':'org.synapse.video.preview','version':'0.1.0-dev3','binary_sha256':'sha256:'+'d'*64,'build_id':'build:'+'d'*64,'engine':{'engine_id':'org.ffmpeg.ffmpeg','version':'n9.0','binary_sha256':'sha256:'+'a'*64,'configuration_sha256':'sha256:'+'b'*64,'runtime_closure_sha256':'sha256:'+'c'*64,'adapter_profile_ids':['ffmpeg.preview.raw-av-v1']}}
+provider={'role_id':'provider.preview','provider_id':'org.synapse.video.preview','version':'0.1.0-dev3','binary_sha256':'sha256:'+'d'*64,'build_id':'build:'+'d'*64,'engine':{'engine_id':'org.ffmpeg.ffmpeg','version':'n9.0','binary_sha256':'sha256:'+'a'*64,'configuration_sha256':'sha256:'+'b'*64,'runtime_closure_sha256':'sha256:'+'c'*64,'adapter_profile_ids':['ffmpeg.preview.decode-v1']}}
 endpoints=[
  {'token':'preview-audio','class':'preview.endpoint','direction':'provider-to-client','transport':'pipe','media_kind':'audio-pcm','format':{'sample_format':'s16le','sample_rate':{'num':'8000','den':'1'},'channels':'1','channel_layout':'mono'},'expected_bytes':'2','session_max_bytes':'8'},
  {'token':'preview-video','class':'preview.endpoint','direction':'provider-to-client','transport':'pipe','media_kind':'video-frames','format':{'pixel_format':'rgb24','width':'1','height':'1','frame_rate':{'num':'1','den':'1'}},'expected_bytes':'3','session_max_bytes':'12'}]
