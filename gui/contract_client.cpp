@@ -197,25 +197,32 @@ void ContractClient::readStandardError() {
     }
 }
 
-bool ContractClient::validateTerminal(const QByteArray &bytes, const QString &expectedSchema,
-                                      QJsonObject *document, QString *errorCode,
-                                      QString *errorMessage, bool *reconcileOnly) {
+bool ContractClient::parseStrictObject(const QByteArray &bytes, QJsonObject *document,
+                                       QString *errorMessage) {
     StrictJsonScanner scanner(bytes);
     if (!scanner.accepts()) {
-        *errorCode = QStringLiteral("provider.protocol-violation");
         *errorMessage = tr("The provider returned malformed JSON or duplicate object members.");
-        *reconcileOnly = true;
         return false;
     }
     QJsonParseError parseError;
     const QJsonDocument parsed = QJsonDocument::fromJson(bytes, &parseError);
     if (parseError.error != QJsonParseError::NoError || !parsed.isObject()) {
-        *errorCode = QStringLiteral("provider.protocol-violation");
         *errorMessage = tr("The provider did not return one valid JSON object.");
+        return false;
+    }
+    *document = parsed.object();
+    return true;
+}
+
+bool ContractClient::validateTerminal(const QByteArray &bytes, const QString &expectedSchema,
+                                      QJsonObject *document, QString *errorCode,
+                                      QString *errorMessage, bool *reconcileOnly) {
+    QJsonObject object;
+    if (!parseStrictObject(bytes, &object, errorMessage)) {
+        *errorCode = QStringLiteral("provider.protocol-violation");
         *reconcileOnly = true;
         return false;
     }
-    const QJsonObject object = parsed.object();
     const QString schema = object.value(QStringLiteral("schema")).toString();
     if (schema == QStringLiteral("synapse.video.error/v1")) {
         *errorCode = object.value(QStringLiteral("code")).toString(QStringLiteral("provider.protocol-violation"));

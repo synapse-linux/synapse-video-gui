@@ -15,6 +15,8 @@ public:
     bool invoke(const QStringList &arguments, const QString &expectedSchema);
     void cancelBeforeCommit();
 
+    static bool parseStrictObject(const QByteArray &bytes, QJsonObject *document,
+                                  QString *errorMessage);
     static bool validateTerminal(const QByteArray &bytes, const QString &expectedSchema,
                                  QJsonObject *document, QString *errorCode,
                                  QString *errorMessage, bool *reconcileOnly);

@@ -5,6 +5,7 @@
 #include <QTemporaryDir>
 
 #include "contract_client.h"
+#include "preview_session_client.h"
 
 class QLabel;
 class QLineEdit;
@@ -21,15 +22,25 @@ private slots:
     void initializeProject();
     void planSilenceCut();
     void applyTimeline();
-    void renderPreview();
+    void openPreview();
+    void playPreview();
+    void pausePreview();
+    void seekPreview();
+    void closePreview();
+    void cancelPreview();
     void planDelivery();
     void applyDelivery();
     void reconcileLastWrite();
     void operationCompleted(const QJsonObject &document);
     void operationFailed(const QString &code, const QString &message, bool reconcileOnly);
+    void previewOpened(const QJsonObject &document);
+    void previewEvent(const QJsonObject &document);
+    void previewFrame(const QImage &frame);
+    void previewClosed(const QJsonObject &receipt);
+    void previewFailed(const QString &code, const QString &message);
 
 private:
-    enum class Pending { None, Initialize, Plan, Apply, Preview, DeliveryPlan, DeliveryApply, Reconcile };
+    enum class Pending { None, Initialize, Plan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
     enum class WriteKind { None, Timeline, Delivery };
 
     QStringList lockArguments() const;
@@ -38,6 +49,7 @@ private:
     void showDocumentSummary(const QJsonObject &document);
 
     ContractClient m_client;
+    PreviewSessionClient m_previewClient;
     QTemporaryDir m_session;
     Pending m_pending = Pending::None;
     WriteKind m_lastWrite = WriteKind::None;
@@ -51,12 +63,21 @@ private:
     QLineEdit *m_paddingBefore = nullptr;
     QLineEdit *m_paddingAfter = nullptr;
     QLineEdit *m_crossfade = nullptr;
+    QLineEdit *m_previewStart = nullptr;
+    QLineEdit *m_previewEnd = nullptr;
+    QLineEdit *m_previewSeek = nullptr;
     QLabel *m_status = nullptr;
+    QLabel *m_previewSurface = nullptr;
     QTextEdit *m_planView = nullptr;
     QPushButton *m_initButton = nullptr;
     QPushButton *m_planButton = nullptr;
     QPushButton *m_applyButton = nullptr;
     QPushButton *m_previewButton = nullptr;
+    QPushButton *m_previewPlayButton = nullptr;
+    QPushButton *m_previewPauseButton = nullptr;
+    QPushButton *m_previewSeekButton = nullptr;
+    QPushButton *m_previewCloseButton = nullptr;
+    QPushButton *m_previewCancelButton = nullptr;
     QPushButton *m_deliveryPlanButton = nullptr;
     QPushButton *m_exportButton = nullptr;
     QPushButton *m_reconcileButton = nullptr;

@@ -9,14 +9,16 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QPushButton>
+#include <QSizePolicy>
 #include <QTextEdit>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QWidget>
 
 MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
-    : QMainWindow(parent), m_client(facadePath, this) {
+    : QMainWindow(parent), m_client(facadePath, this), m_previewClient(facadePath, true, this) {
     setWindowTitle(tr("Synapse Video — Silence Cut"));
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
@@ -30,6 +32,11 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     m_paddingBefore = new QLineEdit(QStringLiteral("3/25"));
     m_paddingAfter = new QLineEdit(QStringLiteral("3/25"));
     m_crossfade = new QLineEdit(QStringLiteral("1/25"));
+    m_previewStart = new QLineEdit;
+    m_previewEnd = new QLineEdit;
+    m_previewSeek = new QLineEdit(QStringLiteral("0/1"));
+    m_previewStart->setPlaceholderText(tr("blank = programme start"));
+    m_previewEnd->setPlaceholderText(tr("blank = programme end"));
     m_source->setObjectName(QStringLiteral("sourcePath"));
     m_project->setObjectName(QStringLiteral("projectRoot"));
     m_lock->setObjectName(QStringLiteral("providerLock"));
@@ -42,13 +49,16 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     form->addRow(tr("Padding before (NUM/DEN)"), m_paddingBefore);
     form->addRow(tr("Padding after (NUM/DEN)"), m_paddingAfter);
     form->addRow(tr("Crossfade (NUM/DEN)"), m_crossfade);
+    form->addRow(tr("Preview start (NUM/DEN)"), m_previewStart);
+    form->addRow(tr("Preview end (NUM/DEN)"), m_previewEnd);
+    form->addRow(tr("Preview seek point (NUM/DEN)"), m_previewSeek);
     layout->addLayout(form);
 
     auto *buttons = new QHBoxLayout;
     m_initButton = new QPushButton(tr("Initialize project"));
     m_planButton = new QPushButton(tr("Analyze and plan"));
     m_applyButton = new QPushButton(tr("Authorize timeline apply"));
-    m_previewButton = new QPushButton(tr("Render preview evidence"));
+    m_previewButton = new QPushButton(tr("Open playback preview"));
     m_deliveryPlanButton = new QPushButton(tr("Plan new output"));
     m_exportButton = new QPushButton(tr("Authorize export"));
     m_reconcileButton = new QPushButton(tr("Reconcile last write"));
@@ -59,7 +69,7 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     m_initButton->setObjectName(QStringLiteral("initializeProject"));
     m_planButton->setObjectName(QStringLiteral("planSilenceCut"));
     m_applyButton->setObjectName(QStringLiteral("applyTimeline"));
-    m_previewButton->setObjectName(QStringLiteral("renderPreview"));
+    m_previewButton->setObjectName(QStringLiteral("openPreview"));
     m_deliveryPlanButton->setObjectName(QStringLiteral("planDelivery"));
     m_exportButton->setObjectName(QStringLiteral("applyDelivery"));
     m_reconcileButton->setObjectName(QStringLiteral("reconcileWrite"));
@@ -70,6 +80,37 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     m_exportButton->setEnabled(false);
     m_reconcileButton->setEnabled(false);
     layout->addLayout(buttons);
+
+    auto *previewControls = new QHBoxLayout;
+    m_previewPlayButton = new QPushButton(tr("Play"));
+    m_previewPauseButton = new QPushButton(tr("Pause"));
+    m_previewSeekButton = new QPushButton(tr("Seek"));
+    m_previewCloseButton = new QPushButton(tr("Close preview"));
+    m_previewCancelButton = new QPushButton(tr("Cancel preview"));
+    m_previewPlayButton->setObjectName(QStringLiteral("playPreview"));
+    m_previewPauseButton->setObjectName(QStringLiteral("pausePreview"));
+    m_previewSeekButton->setObjectName(QStringLiteral("seekPreview"));
+    m_previewCloseButton->setObjectName(QStringLiteral("closePreview"));
+    m_previewCancelButton->setObjectName(QStringLiteral("cancelPreview"));
+    m_previewPlayButton->setEnabled(false);
+    m_previewPauseButton->setEnabled(false);
+    m_previewSeekButton->setEnabled(false);
+    m_previewCloseButton->setEnabled(false);
+    m_previewCancelButton->setEnabled(false);
+    previewControls->addWidget(m_previewPlayButton);
+    previewControls->addWidget(m_previewPauseButton);
+    previewControls->addWidget(m_previewSeekButton);
+    previewControls->addWidget(m_previewCloseButton);
+    previewControls->addWidget(m_previewCancelButton);
+    previewControls->addStretch(1);
+    layout->addLayout(previewControls);
+
+    m_previewSurface = new QLabel(tr("Preview is closed."));
+    m_previewSurface->setObjectName(QStringLiteral("previewSurface"));
+    m_previewSurface->setAlignment(Qt::AlignCenter);
+    m_previewSurface->setMinimumSize(320, 180);
+    m_previewSurface->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(m_previewSurface, 1);
 
     m_status = new QLabel(tr("Ready. No media operation has run."));
     m_status->setObjectName(QStringLiteral("statusLabel"));
@@ -85,16 +126,26 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     connect(m_initButton, &QPushButton::clicked, this, &MainWindow::initializeProject);
     connect(m_planButton, &QPushButton::clicked, this, &MainWindow::planSilenceCut);
     connect(m_applyButton, &QPushButton::clicked, this, &MainWindow::applyTimeline);
-    connect(m_previewButton, &QPushButton::clicked, this, &MainWindow::renderPreview);
+    connect(m_previewButton, &QPushButton::clicked, this, &MainWindow::openPreview);
+    connect(m_previewPlayButton, &QPushButton::clicked, this, &MainWindow::playPreview);
+    connect(m_previewPauseButton, &QPushButton::clicked, this, &MainWindow::pausePreview);
+    connect(m_previewSeekButton, &QPushButton::clicked, this, &MainWindow::seekPreview);
+    connect(m_previewCloseButton, &QPushButton::clicked, this, &MainWindow::closePreview);
+    connect(m_previewCancelButton, &QPushButton::clicked, this, &MainWindow::cancelPreview);
     connect(m_deliveryPlanButton, &QPushButton::clicked, this, &MainWindow::planDelivery);
     connect(m_exportButton, &QPushButton::clicked, this, &MainWindow::applyDelivery);
     connect(m_reconcileButton, &QPushButton::clicked, this, &MainWindow::reconcileLastWrite);
     connect(&m_client, &ContractClient::completed, this, &MainWindow::operationCompleted);
     connect(&m_client, &ContractClient::failed, this, &MainWindow::operationFailed);
+    connect(&m_previewClient, &PreviewSessionClient::sessionOpened, this, &MainWindow::previewOpened);
+    connect(&m_previewClient, &PreviewSessionClient::sessionEvent, this, &MainWindow::previewEvent);
+    connect(&m_previewClient, &PreviewSessionClient::frameReady, this, &MainWindow::previewFrame);
+    connect(&m_previewClient, &PreviewSessionClient::sessionClosed, this, &MainWindow::previewClosed);
+    connect(&m_previewClient, &PreviewSessionClient::failed, this, &MainWindow::previewFailed);
 }
 
 bool MainWindow::smokeReady() const {
-    return m_session.isValid() && m_source && m_planView && m_initButton
+    return m_session.isValid() && m_source && m_planView && m_previewSurface && m_initButton
         && m_source->objectName() == QStringLiteral("sourcePath");
 }
 
@@ -107,8 +158,10 @@ bool MainWindow::requiredInputs(QString *message) const {
         *message = tr("Source, project root and provider lock are required.");
         return false;
     }
-    if (!QFileInfo(m_source->text()).isFile() || !QFileInfo(m_lock->text()).isFile()) {
-        *message = tr("Source and provider lock must be existing local files.");
+    const QFileInfo lockInfo(m_lock->text());
+    if (!QFileInfo(m_source->text()).isFile() || !lockInfo.isAbsolute()
+        || !lockInfo.isFile() || lockInfo.isSymLink()) {
+        *message = tr("Source must be a local file and provider lock must be an absolute non-symlink file.");
         return false;
     }
     return true;
@@ -116,13 +169,14 @@ bool MainWindow::requiredInputs(QString *message) const {
 
 void MainWindow::setBusy(bool busy, const QString &status) {
     m_status->setText(status);
-    m_initButton->setEnabled(!busy);
-    m_planButton->setEnabled(!busy && !m_revisionId.isEmpty());
-    m_applyButton->setEnabled(!busy && !m_timelinePlanId.isEmpty());
-    m_previewButton->setEnabled(!busy && !m_revisionId.isEmpty() && m_lastWrite == WriteKind::Timeline);
-    m_deliveryPlanButton->setEnabled(!busy && !m_revisionId.isEmpty() && m_lastWrite == WriteKind::Timeline);
-    m_exportButton->setEnabled(!busy && !m_deliveryPlanId.isEmpty());
-    if (busy) {
+    const bool locked = busy || m_previewClient.active();
+    m_initButton->setEnabled(!locked);
+    m_planButton->setEnabled(!locked && !m_revisionId.isEmpty());
+    m_applyButton->setEnabled(!locked && !m_timelinePlanId.isEmpty());
+    m_previewButton->setEnabled(!locked && !m_revisionId.isEmpty() && m_lastWrite == WriteKind::Timeline);
+    m_deliveryPlanButton->setEnabled(!locked && !m_revisionId.isEmpty() && m_lastWrite == WriteKind::Timeline);
+    m_exportButton->setEnabled(!locked && !m_deliveryPlanId.isEmpty());
+    if (locked) {
         m_reconcileButton->setEnabled(false);
     }
 }
@@ -186,21 +240,115 @@ void MainWindow::applyTimeline() {
     }
 }
 
-void MainWindow::renderPreview() {
-    const QString path = QFileDialog::getSaveFileName(this, tr("Save preview evidence"), QString(), tr("Matroska video (*.mkv)"));
-    if (path.isEmpty()) return;
-    const QFileInfo output(path);
-    m_pending = Pending::Preview;
-    QStringList arguments{QStringLiteral("preview"), QStringLiteral("render")};
+void MainWindow::openPreview() {
+    QStringList arguments{QStringLiteral("preview"), QStringLiteral("playback")};
     arguments << lockArguments() << QStringLiteral("--source") << m_source->text()
               << QStringLiteral("--project-root") << m_project->text()
-              << QStringLiteral("--output-dir") << output.absolutePath()
-              << QStringLiteral("--output-name") << output.fileName()
-              << QStringLiteral("--authorize-revision-id") << m_revisionId;
-    setBusy(true, tr("Rendering offline preview evidence…"));
-    if (!m_client.invoke(arguments, QStringLiteral("synapse.video.preview-evidence/v1"))) {
-        operationFailed(QStringLiteral("client.busy"), tr("The façade cannot be started safely."), false);
+              << QStringLiteral("--authorize-revision-id") << m_revisionId
+              << QStringLiteral("--wall-time-seconds") << QStringLiteral("300");
+    if (!m_previewStart->text().isEmpty()) {
+        arguments << QStringLiteral("--range-start") << m_previewStart->text();
     }
+    if (!m_previewEnd->text().isEmpty()) {
+        arguments << QStringLiteral("--range-end") << m_previewEnd->text();
+    }
+    setBusy(true, tr("Opening a bounded read-only preview session…"));
+    if (!m_previewClient.openSession(arguments, m_revisionId)) {
+        previewFailed(QStringLiteral("client.busy"), tr("The preview façade cannot be started safely."));
+    }
+}
+
+void MainWindow::playPreview() {
+    if (!m_previewClient.play()) {
+        m_status->setText(tr("The preview session cannot play in its current state."));
+    }
+}
+
+void MainWindow::pausePreview() {
+    if (!m_previewClient.pause()) {
+        m_status->setText(tr("The preview session cannot pause in its current state."));
+    }
+}
+
+void MainWindow::seekPreview() {
+    const QStringList pieces = m_previewSeek->text().split(QLatin1Char('/'));
+    if (pieces.size() != 2 || !m_previewClient.seek(pieces.at(0), pieces.at(1))) {
+        m_status->setText(tr("The exact preview seek point is invalid for this session."));
+    }
+}
+
+void MainWindow::closePreview() {
+    if (!m_previewClient.closeSession()) {
+        m_status->setText(tr("The preview session cannot close in its current state."));
+        return;
+    }
+    m_previewPlayButton->setEnabled(false);
+    m_previewPauseButton->setEnabled(false);
+    m_previewSeekButton->setEnabled(false);
+    m_previewCloseButton->setEnabled(false);
+    m_previewCancelButton->setEnabled(false);
+}
+
+void MainWindow::cancelPreview() {
+    if (!m_previewClient.cancel()) {
+        m_status->setText(tr("The preview session cannot be cancelled in its current state."));
+        return;
+    }
+    m_previewPlayButton->setEnabled(false);
+    m_previewPauseButton->setEnabled(false);
+    m_previewSeekButton->setEnabled(false);
+    m_previewCloseButton->setEnabled(false);
+    m_previewCancelButton->setEnabled(false);
+}
+
+void MainWindow::previewOpened(const QJsonObject &document) {
+    showDocumentSummary(document);
+    m_previewPlayButton->setEnabled(true);
+    m_previewPauseButton->setEnabled(false);
+    m_previewSeekButton->setEnabled(true);
+    m_previewCloseButton->setEnabled(true);
+    m_previewCancelButton->setEnabled(true);
+    m_status->setText(tr("Preview ready. Play, pause, seek, close or cancel the read-only session."));
+}
+
+void MainWindow::previewEvent(const QJsonObject &document) {
+    const QString state = document.value(QStringLiteral("state")).toString();
+    if (!state.isEmpty()) {
+        m_status->setText(tr("Preview state: %1").arg(state));
+        const bool playing = state == QStringLiteral("playing");
+        const bool terminal = state == QStringLiteral("closing") || state == QStringLiteral("cancelled");
+        m_previewPlayButton->setEnabled(!playing && !terminal);
+        m_previewPauseButton->setEnabled(playing && !terminal);
+        m_previewSeekButton->setEnabled(!terminal);
+        m_previewCloseButton->setEnabled(!terminal);
+        m_previewCancelButton->setEnabled(!terminal);
+    }
+}
+
+void MainWindow::previewFrame(const QImage &frame) {
+    const QPixmap pixmap = QPixmap::fromImage(frame);
+    m_previewSurface->setPixmap(pixmap.scaled(
+        m_previewSurface->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
+
+void MainWindow::previewClosed(const QJsonObject &receipt) {
+    showDocumentSummary(receipt);
+    m_previewPlayButton->setEnabled(false);
+    m_previewPauseButton->setEnabled(false);
+    m_previewSeekButton->setEnabled(false);
+    m_previewCloseButton->setEnabled(false);
+    m_previewCancelButton->setEnabled(false);
+    setBusy(false, tr("Preview closed. Review the read-only session receipt."));
+}
+
+void MainWindow::previewFailed(const QString &code, const QString &message) {
+    m_planView->setPlainText(code + QStringLiteral("\n") + message);
+    m_previewPlayButton->setEnabled(false);
+    m_previewPauseButton->setEnabled(false);
+    m_previewSeekButton->setEnabled(false);
+    m_previewCloseButton->setEnabled(false);
+    m_previewCancelButton->setEnabled(false);
+    setBusy(false, tr("Preview failed. No project or source mutation is inferred."));
 }
 
 void MainWindow::planDelivery() {
