@@ -334,6 +334,18 @@ QJsonObject CutReviewModel::previewRange(int row) const {
     return row >= 0 && row < m_proposals.size() ? m_proposals.at(row).previewRange : QJsonObject{};
 }
 
+QJsonArray CutReviewModel::proposalOverlays() const {
+    QJsonArray overlays;
+    for (const Proposal &proposal : m_proposals) {
+        if (proposal.removalRange.isEmpty()) continue;
+        overlays.append(QJsonObject{
+            {QStringLiteral("range"), proposal.removalRange},
+            {QStringLiteral("included"), proposal.included},
+        });
+    }
+    return overlays;
+}
+
 QString CutReviewModel::observationId(int row) const {
     return row >= 0 && row < m_proposals.size() ? m_proposals.at(row).observationId : QString{};
 }

@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import stat
 import struct
 import subprocess
@@ -71,6 +72,35 @@ def run_logged(arguments: list[str], *, log: Path, env: dict[str, str] | None = 
     if result.returncode != 0:
         raise RuntimeError(f"command failed ({result.returncode}): {arguments[0]}")
     return result
+
+
+def parse_overview_evidence(test_text: str) -> dict[str, str]:
+    pattern = re.compile(
+        r"SYNAPSE_OVERVIEW_(INITIAL|COMMITTED) "
+        r"(sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64}) "
+        r"(sha256:[0-9a-f]{64}) ([0-9]+) ([0-9]+) ([0-9]+)"
+    )
+    matches = pattern.findall(test_text)
+    if len(matches) != 2 or {item[0] for item in matches} != {"INITIAL", "COMMITTED"}:
+        raise RuntimeError("guided GUI test did not report exact overview evidence")
+    values = {item[0]: item[1:] for item in matches}
+    initial = values["INITIAL"]
+    committed = values["COMMITTED"]
+    if initial[3:] != ("512", "1", "0") or committed[3:] != ("512", "2", "0"):
+        raise RuntimeError("guided GUI overview counts are outside the qualified fixture")
+    if (initial[1] != committed[1] or initial[0] == committed[0]
+            or initial[2] == committed[2]):
+        raise RuntimeError("guided GUI overview identities do not bind the expected projections")
+    return {
+        "initial_overview_id": initial[0],
+        "waveform_id": initial[1],
+        "initial_timeline_projection_id": initial[2],
+        "committed_overview_id": committed[0],
+        "committed_timeline_projection_id": committed[2],
+        "waveform_bins": initial[3],
+        "initial_segments": initial[4],
+        "committed_segments": committed[4],
+    }
 
 
 def regular_private(path: Path) -> os.stat_result:
@@ -176,6 +206,7 @@ def qualify_run(
     expected_tests = EXPECTED_RELEASE_TESTS if release else EXPECTED_DEVELOPMENT_TESTS
     if expected_tests not in test_text:
         raise RuntimeError("guided GUI test did not report its complete pass set")
+    overview_evidence = parse_overview_evidence(test_text)
     if release and refusal_project is not None and any(refusal_project.iterdir()):
         raise RuntimeError("release refusal wrote into the project directory")
     if sha256(source) != source_preimage:
@@ -237,6 +268,7 @@ def qualify_run(
         "project_revision_count": str(len(list((project / "revisions" / "sha256").glob("*.json")))),
         "project_receipt_count": str(len(list((project / "receipts" / "sha256").glob("*.json")))),
         "provider_lock_id": lock_terminal["lock_id"],
+        "overview_evidence": overview_evidence,
         "gui_test_log_sha256": sha256(root / "guided-e2e.log"),
     }
 
@@ -273,6 +305,15 @@ def main() -> int:
         "release_refusal_rule", "release_refusal_no_write",
     )
     semantic_equal = all(run_a[key] == run_b[key] for key in semantic_keys)
+    stable_overview_keys = (
+        "waveform_id", "initial_timeline_projection_id",
+        "committed_timeline_projection_id", "waveform_bins",
+        "initial_segments", "committed_segments",
+    )
+    semantic_equal = semantic_equal and all(
+        run_a["overview_evidence"][key] == run_b["overview_evidence"][key]
+        for key in stable_overview_keys
+    )
     if not semantic_equal:
         raise RuntimeError("independent guided runs are not semantically reproducible")
     result = {
@@ -283,12 +324,14 @@ def main() -> int:
         "runs": [run_a, run_b],
         "semantic_reproducibility": "PASS",
         "keyboard_review_toggle": "PASS",
+        "provider_derived_overview": "PASS",
         "source_immutability": "PASS",
         "release_refusal_no_write": "PASS" if args.media_profile == "release-v1" else "not-applicable",
         "publication_policy": "private-no-overwrite",
         "qualification_boundary": (
             "One synthetic CFR25 H.264/AAC release fixture or RGB/PCM development fixture "
-            "under the offscreen Qt platform; no audible-device, arbitrary-media, translation, "
+            "with a 512-bin provider waveform and initial/committed timeline projections under "
+            "the offscreen Qt platform; no audible-device, arbitrary-media, translation, "
             "package, target-hardware or general release claim"
         ),
     }

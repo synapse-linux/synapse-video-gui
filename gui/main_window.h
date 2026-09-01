@@ -7,6 +7,7 @@
 #include "contract_client.h"
 #include "cut_review_model.h"
 #include "preview_session_client.h"
+#include "timeline_overview_widget.h"
 
 class QCheckBox;
 class QComboBox;
@@ -27,6 +28,7 @@ private slots:
     void browseSource();
     void browseProject();
     void initializeProject();
+    void loadTimelineOverview();
     void planSilenceCut();
     void replanSelection();
     void applyTimeline();
@@ -55,7 +57,7 @@ private slots:
     void previewFailed(const QString &code, const QString &message);
 
 private:
-    enum class Pending { None, ReleaseInspect, Initialize, Plan, Replan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
+    enum class Pending { None, ReleaseInspect, Initialize, Overview, Plan, Replan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
     enum class WriteKind { None, Timeline, Delivery };
 
     QStringList lockArguments() const;
@@ -64,6 +66,7 @@ private:
     void invokeProjectInitialization();
     bool acceptReleaseInspection(const QJsonObject &document, QString *message);
     bool acceptReleaseProjectReceipt(const QJsonObject &document, QString *message) const;
+    bool acceptProjectSourcePreimage(const QJsonObject &document, QString *message);
     bool acceptDeliveryPlan(const QJsonObject &document, QString *message);
     bool acceptReleaseDeliveryReceipt(const QJsonObject &document, QString *message) const;
     void resetDeliveryConsent();
@@ -97,10 +100,12 @@ private:
     QCheckBox *m_lossConsent = nullptr;
     QProgressBar *m_progress = nullptr;
     QTableView *m_reviewTable = nullptr;
+    TimelineOverviewWidget *m_timelineOverview = nullptr;
     QTextEdit *m_planView = nullptr;
     QPushButton *m_sourceBrowseButton = nullptr;
     QPushButton *m_projectBrowseButton = nullptr;
     QPushButton *m_initButton = nullptr;
+    QPushButton *m_overviewButton = nullptr;
     QPushButton *m_planButton = nullptr;
     QPushButton *m_replanButton = nullptr;
     QPushButton *m_applyButton = nullptr;
@@ -123,6 +128,7 @@ private:
     QString m_timelinePreimage;
     QString m_timelineApplyId;
     QString m_revisionId;
+    QString m_contentId;
     QString m_deliveryPlanPath;
     QString m_deliveryPlanId;
     QString m_deliveryApplyId;
@@ -133,6 +139,7 @@ private:
     QString m_releaseProfileRevisionId;
     QString m_releaseCombinationId;
     QJsonObject m_releaseSourcePreimage;
+    QJsonObject m_sourcePreimage;
     QString m_deliveryFeatureLossText;
     QString m_lossConsentPlanId;
     bool m_releaseProfileQualified = false;

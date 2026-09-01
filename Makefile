@@ -15,10 +15,10 @@ CXXFLAGS_BASE = -O2 -g -std=c++17 -Wall -Wextra -Wpedantic -Werror -fstack-prote
 CXX_COMPAT = $(if $(findstring clang,$(shell $(CXX) --version 2>/dev/null)),-Wno-c++26-extensions -Wno-c++20-attribute-extensions,) $(if $(findstring GCC,$(shell $(CXX) --version 2>/dev/null)),-Wno-sfinae-incomplete,)
 LDFLAGS_BASE = -Wl,-z,relro,-z,now -pie
 REPRO = -ffile-prefix-map=$(CURDIR)=. -fdebug-prefix-map=$(CURDIR)=. -fmacro-prefix-map=$(CURDIR)=.
-SOURCES = gui/main.cpp gui/contract_client.cpp gui/cut_review_model.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp
-LIB_SOURCES = gui/contract_client.cpp gui/cut_review_model.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp
-HEADERS = gui/contract_client.h gui/cut_review_model.h gui/localization.h gui/main_window.h gui/preview_session_client.h
-MOCS = $(BUILD_DIR)/moc_contract_client.cpp $(BUILD_DIR)/moc_cut_review_model.cpp $(BUILD_DIR)/moc_main_window.cpp $(BUILD_DIR)/moc_preview_session_client.cpp
+SOURCES = gui/main.cpp gui/contract_client.cpp gui/cut_review_model.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp gui/timeline_overview_widget.cpp
+LIB_SOURCES = gui/contract_client.cpp gui/cut_review_model.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp gui/timeline_overview_widget.cpp
+HEADERS = gui/contract_client.h gui/cut_review_model.h gui/localization.h gui/main_window.h gui/preview_session_client.h gui/timeline_overview_widget.h
+MOCS = $(BUILD_DIR)/moc_contract_client.cpp $(BUILD_DIR)/moc_cut_review_model.cpp $(BUILD_DIR)/moc_main_window.cpp $(BUILD_DIR)/moc_preview_session_client.cpp $(BUILD_DIR)/moc_timeline_overview_widget.cpp
 LOCALES := $(shell tr '\n' ' ' < gui/i18n/locales.txt)
 QM := $(addprefix $(BUILD_DIR)/i18n/synapse-video-gui_,$(addsuffix .qm,$(LOCALES)))
 TARGET = $(BUILD_DIR)/synapse-video-gui

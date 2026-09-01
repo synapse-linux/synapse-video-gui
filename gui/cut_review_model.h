@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractTableModel>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
 #include <QVector>
@@ -28,6 +29,7 @@ public:
     QString analysisPlanId() const;
     QString decisionId() const;
     QJsonObject previewRange(int row) const;
+    QJsonArray proposalOverlays() const;
     QString observationId(int row) const;
 
 signals:

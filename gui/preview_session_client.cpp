@@ -176,7 +176,12 @@ bool providerValue(const QJsonValue &value) {
         return false;
     }
     const QJsonArray profiles = engine.value(QStringLiteral("adapter_profile_ids")).toArray();
-    return profiles.size() == 1 && boundedAscii(profiles.at(0));
+    return profiles.size() == 2
+        && boundedAscii(profiles.at(0)) && boundedAscii(profiles.at(1))
+        && profiles.at(0).toString().endsWith(QStringLiteral(".preview.decode-v1"))
+        && profiles.at(1).toString().endsWith(
+            QStringLiteral(".timeline-waveform.s16-peak-512-v1"))
+        && profiles.at(0) != profiles.at(1);
 }
 
 bool projectPreimageValue(const QJsonValue &value) {

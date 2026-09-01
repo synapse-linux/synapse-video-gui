@@ -6,6 +6,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -82,7 +83,10 @@ bool writePreviewLock(const QString &path) {
         {QStringLiteral("binary_sha256"), QStringLiteral("sha256:") + QString(64, QLatin1Char('a'))},
         {QStringLiteral("configuration_sha256"), QStringLiteral("sha256:") + QString(64, QLatin1Char('b'))},
         {QStringLiteral("runtime_closure_sha256"), QStringLiteral("sha256:") + QString(64, QLatin1Char('c'))},
-        {QStringLiteral("adapter_profile_ids"), QJsonArray{QStringLiteral("ffmpeg.preview.decode-v1")}},
+        {QStringLiteral("adapter_profile_ids"), QJsonArray{
+            QStringLiteral("ffmpeg.preview.decode-v1"),
+            QStringLiteral("ffmpeg.timeline-waveform.s16-peak-512-v1"),
+        }},
     };
     const QJsonObject provider{
         {QStringLiteral("role_id"), QStringLiteral("provider.preview")},
@@ -160,6 +164,38 @@ private slots:
         QCOMPARE(code, QStringLiteral("media.profile-unsupported"));
         QVERIFY(message.contains(QStringLiteral("input.frame-rate")));
         QVERIFY(!reconcile);
+    }
+    void rejectsMalformedProviderTimelineOverview() {
+        TimelineOverviewWidget widget;
+        const QJsonObject malformedOverview{{QStringLiteral("unexpected"), true}};
+        const QString overviewId = QStringLiteral("sha256:")
+            + QString::fromLatin1(QCryptographicHash::hash(
+                QJsonDocument(malformedOverview).toJson(QJsonDocument::Compact),
+                QCryptographicHash::Sha256).toHex());
+        const QJsonObject document{
+            {QStringLiteral("schema"), QStringLiteral("synapse.video.timeline-overview/v1")},
+            {QStringLiteral("request_id"), QStringLiteral("request:overview-test")},
+            {QStringLiteral("overview_id"), overviewId},
+            {QStringLiteral("overview"), malformedOverview},
+        };
+        QString error;
+        const QJsonObject projectPreimage{
+            {QStringLiteral("project_id"), QStringLiteral("project:test")},
+            {QStringLiteral("revision_id"),
+             QStringLiteral("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")},
+            {QStringLiteral("content_id"),
+             QStringLiteral("sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")},
+        };
+        const QJsonObject sourcePreimage{
+            {QStringLiteral("id"), QStringLiteral("source:test")},
+            {QStringLiteral("content_sha256"),
+             QStringLiteral("sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")},
+            {QStringLiteral("size_bytes"), QStringLiteral("1")},
+        };
+        QVERIFY(!widget.setOverview(document, projectPreimage, sourcePreimage, &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!widget.ready());
+        QCOMPARE(widget.property("overviewReady").toBool(), false);
     }
     void materializesBoundedReviewIntentWithoutOverwrite() {
         CutReviewModel model;
@@ -275,7 +311,7 @@ event=arg('--events-fd'); control=0 if '--control-stdin' in sys.argv else arg('-
 request='request:preview:gui-test'; session='session:preview:0123456789abcdef0123456789abcdef'
 revision='sha256:'+'b'*64
 preimage={'project_id':'project:gui-test','revision_id':revision,'content_id':'sha256:'+'c'*64}
-provider={'role_id':'provider.preview','provider_id':'org.synapse.video.preview','version':'0.1.0-dev3','binary_sha256':'sha256:'+'d'*64,'build_id':'build:'+'d'*64,'engine':{'engine_id':'org.ffmpeg.ffmpeg','version':'n9.0','binary_sha256':'sha256:'+'a'*64,'configuration_sha256':'sha256:'+'b'*64,'runtime_closure_sha256':'sha256:'+'c'*64,'adapter_profile_ids':['ffmpeg.preview.decode-v1']}}
+provider={'role_id':'provider.preview','provider_id':'org.synapse.video.preview','version':'0.1.0-dev3','binary_sha256':'sha256:'+'d'*64,'build_id':'build:'+'d'*64,'engine':{'engine_id':'org.ffmpeg.ffmpeg','version':'n9.0','binary_sha256':'sha256:'+'a'*64,'configuration_sha256':'sha256:'+'b'*64,'runtime_closure_sha256':'sha256:'+'c'*64,'adapter_profile_ids':['ffmpeg.preview.decode-v1','ffmpeg.timeline-waveform.s16-peak-512-v1']}}
 endpoints=[
  {'token':'preview-audio','class':'preview.endpoint','direction':'provider-to-client','transport':'pipe','media_kind':'audio-pcm','format':{'sample_format':'s16le','sample_rate':{'num':'8000','den':'1'},'channels':'1','channel_layout':'mono'},'expected_bytes':'2','session_max_bytes':'8'},
  {'token':'preview-video','class':'preview.endpoint','direction':'provider-to-client','transport':'pipe','media_kind':'video-frames','format':{'pixel_format':'rgb24','width':'1','height':'1','frame_rate':{'num':'1','den':'1'}},'expected_bytes':'3','session_max_bytes':'12'}]
@@ -387,7 +423,8 @@ def emit(sequence,phase):
     os.write(events,(json.dumps(value,separators=(',',':'))+'\n').encode())
 emit(1,'facade.start')
 if sys.argv[1:3] == ['project','init']:
-    terminal={'schema':'synapse.video.project-init-receipt/v1','request_id':request,'revision_id':'sha256:'+'f'*64}
+    source_hash='f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d'
+    terminal={'schema':'synapse.video.project-init-receipt/v1','request_id':request,'project_id':'project:video','revision_id':'sha256:'+'f'*64,'content_id':'sha256:'+'e'*64,'source_preimage':{'id':'source:'+source_hash,'content_sha256':'sha256:'+source_hash,'size_bytes':'7'}}
 elif sys.argv[1:3] in (['silence-cut','plan'],['silence-cut','replan']):
     with open(os.path.join(os.path.dirname(__file__),'plan.json'),'r',encoding='utf-8') as stream:
         terminal=json.load(stream)
@@ -485,22 +522,28 @@ os.write(1,json.dumps(terminal,separators=(',',':')).encode())
         MainWindow window(QStringLiteral("/bin/true"));
         QVERIFY(window.smokeReady());
         QVERIFY(window.findChild<QObject *>(QStringLiteral("planSilenceCut")));
+        QVERIFY(window.findChild<QObject *>(QStringLiteral("loadTimelineOverview")));
+        QVERIFY(window.findChild<QObject *>(QStringLiteral("timelineOverview")));
         QVERIFY(window.findChild<QObject *>(QStringLiteral("replanSelection")));
         QVERIFY(window.findChild<QObject *>(QStringLiteral("previewProposal")));
         QVERIFY(window.findChild<QObject *>(QStringLiteral("cancelOperation")));
         QVERIFY(window.findChild<QObject *>(QStringLiteral("reconcileWrite")));
         const auto *source = window.findChild<QLineEdit *>(QStringLiteral("sourcePath"));
         const auto *review = window.findChild<QTableView *>(QStringLiteral("cutReviewTable"));
+        const auto *overview = window.findChild<QWidget *>(QStringLiteral("timelineOverview"));
         const auto *profile = window.findChild<QComboBox *>(QStringLiteral("mediaProfile"));
         const auto *lossConsent = window.findChild<QCheckBox *>(QStringLiteral("lossConsent"));
         QVERIFY(source);
         QVERIFY(review);
+        QVERIFY(overview);
         QVERIFY(profile);
         QVERIFY(lossConsent);
         QCOMPARE(profile->currentData().toString(), QStringLiteral("release-v1"));
         QVERIFY(!source->accessibleName().isEmpty());
         QVERIFY(!review->accessibleName().isEmpty());
         QVERIFY(!review->accessibleDescription().isEmpty());
+        QVERIFY(!overview->accessibleName().isEmpty());
+        QVERIFY(!overview->accessibleDescription().isEmpty());
         QVERIFY(!lossConsent->accessibleName().isEmpty());
         QVERIFY(!lossConsent->isEnabled());
     }

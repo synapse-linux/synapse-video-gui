@@ -4,6 +4,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCryptographicHash>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -13,6 +14,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableView>
+#include <QTextEdit>
 #include <QTimer>
 #include <QtTest>
 
@@ -56,6 +58,12 @@ void chooseOutputProbe(const QString &path) {
 void chooseNextOutput(const QString &path) {
     QTimer::singleShot(0, [path] { chooseOutputProbe(path); });
 }
+
+void activateButton(QPushButton *button) {
+    button->setFocus();
+    button->click();
+    QCoreApplication::processEvents();
+}
 }
 
 class GuidedE2ETest final : public QObject {
@@ -93,6 +101,8 @@ private slots:
         window.show();
 
         auto *initialize = window.findChild<QPushButton *>(QStringLiteral("initializeProject"));
+        auto *overview = window.findChild<QPushButton *>(QStringLiteral("loadTimelineOverview"));
+        auto *overviewWidget = window.findChild<QWidget *>(QStringLiteral("timelineOverview"));
         auto *plan = window.findChild<QPushButton *>(QStringLiteral("planSilenceCut"));
         auto *replan = window.findChild<QPushButton *>(QStringLiteral("replanSelection"));
         auto *apply = window.findChild<QPushButton *>(QStringLiteral("applyTimeline"));
@@ -108,9 +118,11 @@ private slots:
         auto *profileStatus = window.findChild<QLabel *>(QStringLiteral("mediaProfileStatus"));
         auto *lossSummary = window.findChild<QLabel *>(QStringLiteral("featureLossSummary"));
         auto *lossConsent = window.findChild<QCheckBox *>(QStringLiteral("lossConsent"));
-        QVERIFY(initialize && plan && replan && apply && previewProposal && previewFull);
+        auto *planDetails = window.findChild<QTextEdit *>(QStringLiteral("planView"));
+        QVERIFY(initialize && overview && overviewWidget && plan && replan && apply
+                && previewProposal && previewFull);
         QVERIFY(play && close && deliveryPlan && deliveryApply && reconcile && table && status);
-        QVERIFY(profileStatus && lossSummary && lossConsent);
+        QVERIFY(profileStatus && lossSummary && lossConsent && planDetails);
 
         QTest::mouseClick(initialize, Qt::LeftButton);
         QTRY_VERIFY_WITH_TIMEOUT(plan->isEnabled(), 300000);
@@ -118,17 +130,43 @@ private slots:
             QVERIFY(profileStatus->text().contains(QStringLiteral(
                 "sha256:e55b87ad4bd136bbcf2d8161ef593e31c2a2a1ec8d13e2e662415e10b716c10e")));
         }
+        QFile initialHeadFile(project + QStringLiteral("/HEAD"));
+        QVERIFY(initialHeadFile.open(QIODevice::ReadOnly));
+        const QByteArray initializedHead = initialHeadFile.readAll().trimmed();
+        QTest::mouseClick(overview, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(overviewWidget->property("overviewReady").toBool(), 300000);
+        QCOMPARE(overviewWidget->property("waveformBinCount").toInt(), 512);
+        QCOMPARE(overviewWidget->property("timelineSegmentCount").toInt(), 1);
+        QCOMPARE(overviewWidget->property("proposalCount").toInt(), 0);
+        const QString initialOverviewId = overviewWidget->property("overviewId").toString();
+        const QString initialWaveformId = overviewWidget->property("waveformId").toString();
+        const QString initialTimelineId = overviewWidget->property("timelineProjectionId").toString();
+        QVERIFY(initialOverviewId.startsWith(QStringLiteral("sha256:")));
+        QVERIFY(initialWaveformId.startsWith(QStringLiteral("sha256:")));
+        QVERIFY(initialTimelineId.startsWith(QStringLiteral("sha256:")));
+        qInfo().noquote() << QStringLiteral("SYNAPSE_OVERVIEW_INITIAL")
+                          << initialOverviewId << initialWaveformId << initialTimelineId
+                          << QStringLiteral("512") << QStringLiteral("1") << QStringLiteral("0");
+        QFile headAfterOverview(project + QStringLiteral("/HEAD"));
+        QVERIFY(headAfterOverview.open(QIODevice::ReadOnly));
+        QCOMPARE(headAfterOverview.readAll().trimmed(), initializedHead);
+        QCOMPARE(sha256File(source), sourcePreimage);
+
         QTest::mouseClick(plan, Qt::LeftButton);
         QTRY_COMPARE_WITH_TIMEOUT(table->model()->rowCount(), 2, 300000);
+        QTRY_COMPARE_WITH_TIMEOUT(overviewWidget->property("proposalCount").toInt(), 2, 10000);
         QTRY_VERIFY_WITH_TIMEOUT(apply->isEnabled(), 300000);
         table->selectRow(0);
         QTRY_VERIFY_WITH_TIMEOUT(previewProposal->isEnabled(), 10000);
 
-        QTest::mouseClick(previewProposal, Qt::LeftButton);
-        QTRY_VERIFY_WITH_TIMEOUT(play->isEnabled(), 300000);
-        QTest::mouseClick(play, Qt::LeftButton);
+        activateButton(previewProposal);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            play->isEnabled() || status->text().contains(QStringLiteral("failed"), Qt::CaseInsensitive),
+            300000);
+        QVERIFY2(play->isEnabled(), qPrintable(planDetails->toPlainText()));
+        activateButton(play);
         QTRY_VERIFY_WITH_TIMEOUT(status->text().contains(QStringLiteral("ended")), 300000);
-        QTest::mouseClick(close, Qt::LeftButton);
+        activateButton(close);
         QTRY_VERIFY_WITH_TIMEOUT(previewProposal->isEnabled(), 300000);
 
         const QModelIndex second = table->model()->index(1, CutReviewModel::Include);
@@ -140,29 +178,48 @@ private slots:
                                   static_cast<int>(Qt::Unchecked), 10000);
         QVERIFY(replan->isEnabled());
         QVERIFY(!apply->isEnabled());
-        QTest::mouseClick(replan, Qt::LeftButton);
+        activateButton(replan);
         QTRY_VERIFY_WITH_TIMEOUT(apply->isEnabled(), 300000);
         QFile headBefore(project + QStringLiteral("/HEAD"));
         QVERIFY(headBefore.open(QIODevice::ReadOnly));
         const QByteArray headPreimage = headBefore.readAll().trimmed();
         QVERIFY(!headPreimage.isEmpty());
         acceptNextQuestion();
-        QTest::mouseClick(apply, Qt::LeftButton);
+        activateButton(apply);
         QTRY_VERIFY_WITH_TIMEOUT(previewFull->isEnabled(), 300000);
+        QVERIFY(!overviewWidget->property("overviewReady").toBool());
         QFile headAfter(project + QStringLiteral("/HEAD"));
         QVERIFY(headAfter.open(QIODevice::ReadOnly));
         const QByteArray headPostimage = headAfter.readAll().trimmed();
         QVERIFY(headPostimage != headPreimage);
+        activateButton(overview);
+        QTRY_VERIFY_WITH_TIMEOUT(overviewWidget->property("overviewReady").toBool(), 300000);
+        QCOMPARE(overviewWidget->property("waveformBinCount").toInt(), 512);
+        QCOMPARE(overviewWidget->property("timelineSegmentCount").toInt(), 2);
+        QCOMPARE(overviewWidget->property("proposalCount").toInt(), 0);
+        const QString committedOverviewId = overviewWidget->property("overviewId").toString();
+        const QString committedWaveformId = overviewWidget->property("waveformId").toString();
+        const QString committedTimelineId = overviewWidget->property("timelineProjectionId").toString();
+        QVERIFY(committedOverviewId != initialOverviewId);
+        QCOMPARE(committedWaveformId, initialWaveformId);
+        QVERIFY(committedTimelineId != initialTimelineId);
+        qInfo().noquote() << QStringLiteral("SYNAPSE_OVERVIEW_COMMITTED")
+                          << committedOverviewId << committedWaveformId << committedTimelineId
+                          << QStringLiteral("512") << QStringLiteral("2") << QStringLiteral("0");
+        QFile headAfterCommittedOverview(project + QStringLiteral("/HEAD"));
+        QVERIFY(headAfterCommittedOverview.open(QIODevice::ReadOnly));
+        QCOMPARE(headAfterCommittedOverview.readAll().trimmed(), headPostimage);
+        QCOMPARE(sha256File(source), sourcePreimage);
 
-        QTest::mouseClick(previewFull, Qt::LeftButton);
+        activateButton(previewFull);
         QTRY_VERIFY_WITH_TIMEOUT(play->isEnabled(), 300000);
-        QTest::mouseClick(play, Qt::LeftButton);
+        activateButton(play);
         QTRY_VERIFY_WITH_TIMEOUT(status->text().contains(QStringLiteral("ended")), 300000);
-        QTest::mouseClick(close, Qt::LeftButton);
+        activateButton(close);
         QTRY_VERIFY_WITH_TIMEOUT(deliveryPlan->isEnabled(), 300000);
 
         chooseNextOutput(output);
-        QTest::mouseClick(deliveryPlan, Qt::LeftButton);
+        activateButton(deliveryPlan);
         if (mediaProfile == QStringLiteral("release-v1")) {
             QTRY_VERIFY_WITH_TIMEOUT(lossConsent->isEnabled(), 300000);
             QVERIFY(!deliveryApply->isEnabled());
@@ -177,7 +234,7 @@ private slots:
         }
         QTRY_VERIFY_WITH_TIMEOUT(deliveryApply->isEnabled(), 300000);
         acceptNextQuestion();
-        QTest::mouseClick(deliveryApply, Qt::LeftButton);
+        activateButton(deliveryApply);
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(output), 600000);
         QTRY_VERIFY_WITH_TIMEOUT(reconcile->isEnabled(), 300000);
         QVERIFY(!deliveryApply->isEnabled());
