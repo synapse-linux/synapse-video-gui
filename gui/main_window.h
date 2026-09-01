@@ -5,11 +5,14 @@
 #include <QTemporaryDir>
 
 #include "contract_client.h"
+#include "cut_review_model.h"
 #include "preview_session_client.h"
 
 class QLabel;
 class QLineEdit;
+class QProgressBar;
 class QPushButton;
+class QTableView;
 class QTextEdit;
 
 class MainWindow final : public QMainWindow {
@@ -19,10 +22,14 @@ public:
     bool smokeReady() const;
 
 private slots:
+    void browseSource();
+    void browseProject();
     void initializeProject();
     void planSilenceCut();
+    void replanSelection();
     void applyTimeline();
     void openPreview();
+    void previewSelectedProposal();
     void playPreview();
     void pausePreview();
     void seekPreview();
@@ -31,8 +38,12 @@ private slots:
     void planDelivery();
     void applyDelivery();
     void reconcileLastWrite();
+    void cancelOperation();
+    void reviewSelectionChanged();
     void operationCompleted(const QJsonObject &document);
     void operationFailed(const QString &code, const QString &message, bool reconcileOnly);
+    void operationProgress(const QJsonObject &document);
+    void operationCancelAcknowledged(const QJsonObject &document);
     void previewOpened(const QJsonObject &document);
     void previewEvent(const QJsonObject &document);
     void previewFrame(const QImage &frame);
@@ -40,15 +51,18 @@ private slots:
     void previewFailed(const QString &code, const QString &message);
 
 private:
-    enum class Pending { None, Initialize, Plan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
+    enum class Pending { None, Initialize, Plan, Replan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
     enum class WriteKind { None, Timeline, Delivery };
 
     QStringList lockArguments() const;
     bool requiredInputs(QString *message) const;
     void setBusy(bool busy, const QString &status);
     void showDocumentSummary(const QJsonObject &document);
+    bool startPreview(const QJsonObject &range);
+    static QString rationalText(const QJsonObject &value);
 
     ContractClient m_client;
+    CutReviewModel m_reviewModel;
     PreviewSessionClient m_previewClient;
     QTemporaryDir m_session;
     Pending m_pending = Pending::None;
@@ -63,16 +77,20 @@ private:
     QLineEdit *m_paddingBefore = nullptr;
     QLineEdit *m_paddingAfter = nullptr;
     QLineEdit *m_crossfade = nullptr;
-    QLineEdit *m_previewStart = nullptr;
-    QLineEdit *m_previewEnd = nullptr;
     QLineEdit *m_previewSeek = nullptr;
     QLabel *m_status = nullptr;
     QLabel *m_previewSurface = nullptr;
+    QProgressBar *m_progress = nullptr;
+    QTableView *m_reviewTable = nullptr;
     QTextEdit *m_planView = nullptr;
+    QPushButton *m_sourceBrowseButton = nullptr;
+    QPushButton *m_projectBrowseButton = nullptr;
     QPushButton *m_initButton = nullptr;
     QPushButton *m_planButton = nullptr;
+    QPushButton *m_replanButton = nullptr;
     QPushButton *m_applyButton = nullptr;
     QPushButton *m_previewButton = nullptr;
+    QPushButton *m_previewProposalButton = nullptr;
     QPushButton *m_previewPlayButton = nullptr;
     QPushButton *m_previewPauseButton = nullptr;
     QPushButton *m_previewSeekButton = nullptr;
@@ -81,7 +99,10 @@ private:
     QPushButton *m_deliveryPlanButton = nullptr;
     QPushButton *m_exportButton = nullptr;
     QPushButton *m_reconcileButton = nullptr;
+    QPushButton *m_cancelOperationButton = nullptr;
 
+    QString m_analysisPlanPath;
+    QString m_reviewIntentPath;
     QString m_timelinePlanPath;
     QString m_timelinePlanId;
     QString m_timelinePreimage;
@@ -93,4 +114,6 @@ private:
     QString m_deliveryPreimage;
     QString m_outputDirectory;
     QString m_outputName;
+    bool m_timelineCommitted = false;
+    bool m_reconcileAvailable = false;
 };

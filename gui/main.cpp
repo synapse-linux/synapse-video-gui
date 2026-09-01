@@ -9,7 +9,7 @@
 int main(int argc, char **argv) {
     QApplication application(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("synapse-video-gui"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0-dev2"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0-dev3"));
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Synapse Video Silence Cut GUI projection"));
     parser.addHelpOption();

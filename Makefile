@@ -15,17 +15,18 @@ CXXFLAGS_BASE = -O2 -g -std=c++17 -Wall -Wextra -Wpedantic -Werror -fstack-prote
 CXX_COMPAT = $(if $(findstring clang,$(shell $(CXX) --version 2>/dev/null)),-Wno-c++26-extensions -Wno-c++20-attribute-extensions,) $(if $(findstring GCC,$(shell $(CXX) --version 2>/dev/null)),-Wno-sfinae-incomplete,)
 LDFLAGS_BASE = -Wl,-z,relro,-z,now -pie
 REPRO = -ffile-prefix-map=$(CURDIR)=. -fdebug-prefix-map=$(CURDIR)=. -fmacro-prefix-map=$(CURDIR)=.
-SOURCES = gui/main.cpp gui/contract_client.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp
-LIB_SOURCES = gui/contract_client.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp
-HEADERS = gui/contract_client.h gui/localization.h gui/main_window.h gui/preview_session_client.h
-MOCS = $(BUILD_DIR)/moc_contract_client.cpp $(BUILD_DIR)/moc_main_window.cpp $(BUILD_DIR)/moc_preview_session_client.cpp
+SOURCES = gui/main.cpp gui/contract_client.cpp gui/cut_review_model.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp
+LIB_SOURCES = gui/contract_client.cpp gui/cut_review_model.cpp gui/localization.cpp gui/main_window.cpp gui/preview_session_client.cpp
+HEADERS = gui/contract_client.h gui/cut_review_model.h gui/localization.h gui/main_window.h gui/preview_session_client.h
+MOCS = $(BUILD_DIR)/moc_contract_client.cpp $(BUILD_DIR)/moc_cut_review_model.cpp $(BUILD_DIR)/moc_main_window.cpp $(BUILD_DIR)/moc_preview_session_client.cpp
 LOCALES := $(shell tr '\n' ' ' < gui/i18n/locales.txt)
 QM := $(addprefix $(BUILD_DIR)/i18n/synapse-video-gui_,$(addsuffix .qm,$(LOCALES)))
 TARGET = $(BUILD_DIR)/synapse-video-gui
 TEST_TARGET = $(BUILD_DIR)/test-contract-client
 PREVIEW_TEST_TARGET = $(BUILD_DIR)/test-preview-e2e
+GUIDED_TEST_TARGET = $(BUILD_DIR)/test-guided-e2e
 
-.PHONY: all test test-preview-e2e check clean
+.PHONY: all test test-preview-e2e test-guided-e2e check clean
 all: check $(TARGET)
 
 check:
@@ -65,14 +66,23 @@ $(BUILD_DIR)/test_contract_client.moc: tests/test_contract_client.cpp | $(BUILD_
 $(BUILD_DIR)/test_preview_e2e.moc: tests/test_preview_e2e.cpp | $(BUILD_DIR)
 	$(MOC) -o $@ $<
 
+$(BUILD_DIR)/test_guided_e2e.moc: tests/test_guided_e2e.cpp | $(BUILD_DIR)
+	$(MOC) -o $@ $<
+
 $(TEST_TARGET): tests/test_contract_client.cpp $(LIB_SOURCES) $(HEADERS) $(MOCS) $(BUILD_DIR)/qrc_resources.cpp $(BUILD_DIR)/test_contract_client.moc | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS_BASE) $(CXX_COMPAT) $(CXXFLAGS) $(REPRO) -Igui -I$(BUILD_DIR) $(shell pkg-config --cflags $(TEST_PKGS)) -o $@ tests/test_contract_client.cpp $(LIB_SOURCES) $(MOCS) $(BUILD_DIR)/qrc_resources.cpp $(LDFLAGS_BASE) $(LDFLAGS) $(shell pkg-config --libs $(TEST_PKGS))
 
 $(PREVIEW_TEST_TARGET): tests/test_preview_e2e.cpp gui/contract_client.cpp gui/contract_client.h gui/preview_session_client.cpp gui/preview_session_client.h $(BUILD_DIR)/moc_contract_client.cpp $(BUILD_DIR)/moc_preview_session_client.cpp $(BUILD_DIR)/test_preview_e2e.moc | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS_BASE) $(CXX_COMPAT) $(CXXFLAGS) $(REPRO) -Igui -I$(BUILD_DIR) $(shell pkg-config --cflags $(TEST_PKGS)) -o $@ tests/test_preview_e2e.cpp gui/contract_client.cpp gui/preview_session_client.cpp $(BUILD_DIR)/moc_contract_client.cpp $(BUILD_DIR)/moc_preview_session_client.cpp $(LDFLAGS_BASE) $(LDFLAGS) $(shell pkg-config --libs $(TEST_PKGS))
 
+$(GUIDED_TEST_TARGET): tests/test_guided_e2e.cpp $(LIB_SOURCES) $(HEADERS) $(MOCS) $(BUILD_DIR)/qrc_resources.cpp $(BUILD_DIR)/test_guided_e2e.moc | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS_BASE) $(CXX_COMPAT) $(CXXFLAGS) $(REPRO) -Igui -I$(BUILD_DIR) $(shell pkg-config --cflags $(TEST_PKGS)) -o $@ tests/test_guided_e2e.cpp $(LIB_SOURCES) $(MOCS) $(BUILD_DIR)/qrc_resources.cpp $(LDFLAGS_BASE) $(LDFLAGS) $(shell pkg-config --libs $(TEST_PKGS))
+
 test-preview-e2e: $(PREVIEW_TEST_TARGET)
 	QT_QPA_PLATFORM=offscreen $(PREVIEW_TEST_TARGET)
+
+test-guided-e2e: $(GUIDED_TEST_TARGET)
+	QT_QPA_PLATFORM=offscreen $(GUIDED_TEST_TARGET)
 
 test: check $(TARGET) $(TEST_TARGET)
 	rm -f $(BUILD_DIR)/provider-lock.json $(BUILD_DIR)/provider-lock.json.registry.json
