@@ -10,6 +10,13 @@ Passed development gates:
 - offscreen Arabic catalog plus explicit right-to-left layout assertion;
 - offscreen unknown-locale fallback smoke.
 
+Additional task-171 sandbox-projection evidence:
+
+- preview startup requires the exact sandbox profile/revision, both pinned tool identities, `runtime.sandbox` and two canonical qualification record IDs in the private provider lock;
+- the ordinary fake-session contract test projects the same strict lock shape without invoking a provider or engine;
+- the real pinned-provider offscreen preview E2E passes through the façade's sandbox and descriptor-authority chain;
+- Qt never receives the registry, launcher bus, engine argv, writable filesystem path or sandbox construction authority.
+
 Additional task-170 provider-derived overview evidence:
 
 - release and development guided flows each load one 512-bin signed-16 provider waveform and one canonical timeline segment before planning;
@@ -49,4 +56,4 @@ Still unqualified:
 - cancellation across every real long-running engine phase and every ambiguous write boundary;
 - package, installation, target hardware and general release reproducibility;
 - media outside the frozen input envelope, including VFR, explicit color metadata, additional streams, arbitrary H.264/AAC profiles and durations beyond the profile;
-- waveform/timeline visualization beyond the named 512-bin release/development fixtures, interactive zoom or edit gestures, resource cgroup/sandbox enforcement and crash recovery beyond existing named fixtures.
+- waveform/timeline visualization beyond the named 512-bin release/development fixtures, interactive zoom or edit gestures, or GUI behavior after sandbox/runtime failures beyond existing named fixtures.

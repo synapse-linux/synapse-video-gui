@@ -95,14 +95,57 @@ bool writePreviewLock(const QString &path) {
         {QStringLiteral("binary_sha256"), providerHash},
         {QStringLiteral("build_id"), QStringLiteral("build:") + QString(64, QLatin1Char('d'))},
         {QStringLiteral("build_sha256"), providerHash},
-        {QStringLiteral("capability_ids"), QJsonArray{QStringLiteral("preview.playback")}},
+        {QStringLiteral("capability_ids"), QJsonArray{
+            QStringLiteral("preview.playback"), QStringLiteral("runtime.sandbox")}},
         {QStringLiteral("operation_ids"), QJsonArray{}},
         {QStringLiteral("request_schemas"), QJsonArray{QStringLiteral("synapse.video.preview-open-request/v1")}},
         {QStringLiteral("result_schemas"), QJsonArray{QStringLiteral("synapse.video.preview-close-receipt/v1")}},
         {QStringLiteral("binding_classes"), QJsonArray{QStringLiteral("preview.endpoint")}},
         {QStringLiteral("effective_limits"), QJsonObject{}},
         {QStringLiteral("engine"), engine},
-        {QStringLiteral("qualification_record_ids"), QJsonArray{}},
+        {QStringLiteral("qualification_record_ids"), QJsonArray{
+            QStringLiteral("sha256:61174393c9f98e075f35c033633bc52239623eaf89a783a190ac829201fadb43"),
+            QStringLiteral("sha256:c9c09f797fdb4d284bbc8c74baf576211c842c3c68022533b1615d41ca7d0eff")}},
+    };
+    const QJsonObject sandboxProfile{
+        {QStringLiteral("major"), QStringLiteral("1")},
+        {QStringLiteral("platform"), QStringLiteral("linux")},
+        {QStringLiteral("cgroup_manager"), QStringLiteral("systemd-user-scope-v1")},
+        {QStringLiteral("memory_max_bytes"), QStringLiteral("1073741824")},
+        {QStringLiteral("memory_swap_max_bytes"), QStringLiteral("0")},
+        {QStringLiteral("tasks_max"), QStringLiteral("64")},
+        {QStringLiteral("cpu_quota_percent"), QStringLiteral("800")},
+        {QStringLiteral("network"), QStringLiteral("private-namespace")},
+        {QStringLiteral("root_filesystem"), QStringLiteral("host-read-only")},
+        {QStringLiteral("writable_authority"), QStringLiteral("inherited-descriptors-only")},
+        {QStringLiteral("temporary_filesystem"), QStringLiteral("private-tmpfs")},
+        {QStringLiteral("runtime_filesystem"), QStringLiteral("private-tmpfs")},
+        {QStringLiteral("namespaces"), QJsonArray{
+            QStringLiteral("cgroup"), QStringLiteral("ipc"), QStringLiteral("mount"),
+            QStringLiteral("network"), QStringLiteral("pid"), QStringLiteral("user"),
+            QStringLiteral("uts")}},
+        {QStringLiteral("capabilities"), QStringLiteral("drop-all")},
+        {QStringLiteral("no_new_privileges"), true},
+        {QStringLiteral("parent_death"), QStringLiteral("kill")},
+        {QStringLiteral("scope_kill_mode"), QStringLiteral("control-group")},
+    };
+    const auto sandboxTool = [](const QString &id, QChar marker) {
+        const QString digest = QStringLiteral("sha256:") + QString(64, marker);
+        return QJsonObject{
+            {QStringLiteral("tool_id"), id},
+            {QStringLiteral("version"), QStringLiteral("test-version")},
+            {QStringLiteral("binary_sha256"), digest},
+            {QStringLiteral("version_text_sha256"), digest},
+            {QStringLiteral("runtime_closure_sha256"), digest},
+        };
+    };
+    const QJsonObject sandbox{
+        {QStringLiteral("profile_id"), QStringLiteral("org.synapse.video.sandbox.provider-bounded-v1")},
+        {QStringLiteral("profile_revision_id"), QStringLiteral("sha256:1568b2638d15ee08988f12d2acec5ae81b9ebf07996b17a4b9ff6685859e1f5d")},
+        {QStringLiteral("profile"), sandboxProfile},
+        {QStringLiteral("tools"), QJsonArray{
+            sandboxTool(QStringLiteral("org.containers.bubblewrap"), QLatin1Char('3')),
+            sandboxTool(QStringLiteral("org.freedesktop.systemd-run"), QLatin1Char('4'))}},
     };
     const QJsonObject payload{
         {QStringLiteral("profile_id"), QStringLiteral("org.synapse.video.profile.test")},
@@ -112,6 +155,7 @@ bool writePreviewLock(const QString &path) {
         {QStringLiteral("baseline"), QStringLiteral("x86-64-baseline")},
         {QStringLiteral("providers"), QJsonArray{provider}},
         {QStringLiteral("effective_budgets"), QJsonObject{}},
+        {QStringLiteral("sandbox"), sandbox},
     };
     const QJsonObject outer{
         {QStringLiteral("schema"), QStringLiteral("synapse.video.provider-lock/v1")},
@@ -360,6 +404,37 @@ os.write(1,json.dumps(receipt,separators=(',',':')).encode())
         QCOMPARE(frame.size(), QSize(1, 1));
         QCOMPARE(client.lastArguments().at(0), QStringLiteral("preview"));
         QVERIFY(client.lastArguments().contains(QStringLiteral("--video-fd")));
+    }
+    void rejectsUnrecognizedSandboxQualificationRecord() {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString lockPath = temporary.filePath(QStringLiteral("provider-lock.json"));
+        QVERIFY(writePreviewLock(lockPath));
+
+        QFile file(lockPath);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QJsonObject outer = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        QJsonObject lock = outer.value(QStringLiteral("lock")).toObject();
+        QJsonArray providers = lock.value(QStringLiteral("providers")).toArray();
+        QCOMPARE(providers.size(), 1);
+        QJsonObject provider = providers.at(0).toObject();
+        QJsonArray qualifications =
+            provider.value(QStringLiteral("qualification_record_ids")).toArray();
+        QCOMPARE(qualifications.size(), 2);
+        qualifications[0] = QStringLiteral("sha256:") + QString(64, QLatin1Char('f'));
+        provider.insert(QStringLiteral("qualification_record_ids"), qualifications);
+        providers[0] = provider;
+        lock.insert(QStringLiteral("providers"), providers);
+        outer.insert(QStringLiteral("lock"), lock);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(file.write(QJsonDocument(outer).toJson(QJsonDocument::Compact)) > 0);
+        file.close();
+
+        PreviewSessionClient client(QStringLiteral("/usr/bin/false"), false);
+        const QString revision = QStringLiteral("sha256:") + QString(64, QLatin1Char('b'));
+        QVERIFY(!client.openSession({QStringLiteral("preview"), QStringLiteral("playback"),
+                                     QStringLiteral("--provider-lock"), lockPath}, revision));
     }
     void rejectsDuplicateMembersOnPreviewEventStream() {
         QTemporaryDir temporary;

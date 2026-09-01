@@ -27,3 +27,4 @@
 - Recompute and validate complete, waveform and timeline-projection identities against exact source/project preimages and provider binding.
 - Overlay provider-authored proposed-removal ranges, retire stale overview state before apply and require a fresh read for the committed revision.
 - Extend two-run release/development qualification with reproducible waveform/timeline identities and malformed-overview refusal coverage.
+- Require the exact sandbox profile, pinned tool identities, `runtime.sandbox` capability and two qualification record IDs before opening a preview session.
