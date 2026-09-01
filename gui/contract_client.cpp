@@ -477,6 +477,17 @@ bool ContractClient::validateTerminal(const QByteArray &bytes, const QString &ex
     if (schema == QStringLiteral("synapse.video.error/v1")) {
         *errorCode = object.value(QStringLiteral("code")).toString(QStringLiteral("provider.protocol-violation"));
         *errorMessage = object.value(QStringLiteral("message")).toString(tr("The provider failed."));
+        const QJsonArray details = object.value(QStringLiteral("details")).toArray();
+        for (const QJsonValue &item : details) {
+            const QJsonObject detail = item.toObject();
+            QString rule;
+            if (detail.value(QStringLiteral("kind")).toString()
+                    == QStringLiteral("release-media-rule")
+                && canonicalId(detail.value(QStringLiteral("value")), &rule)) {
+                *errorMessage += tr(" Release media rule: %1").arg(rule);
+                break;
+            }
+        }
         *reconcileOnly = object.value(QStringLiteral("retry")).toString() == QStringLiteral("reconcile-only")
             || object.value(QStringLiteral("commit_state")).toString() == QStringLiteral("ambiguous");
         *document = object;

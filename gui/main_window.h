@@ -8,6 +8,8 @@
 #include "cut_review_model.h"
 #include "preview_session_client.h"
 
+class QCheckBox;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
@@ -40,6 +42,8 @@ private slots:
     void reconcileLastWrite();
     void cancelOperation();
     void reviewSelectionChanged();
+    void mediaProfileChanged();
+    void lossConsentChanged(Qt::CheckState state);
     void operationCompleted(const QJsonObject &document);
     void operationFailed(const QString &code, const QString &message, bool reconcileOnly);
     void operationProgress(const QJsonObject &document);
@@ -51,11 +55,18 @@ private slots:
     void previewFailed(const QString &code, const QString &message);
 
 private:
-    enum class Pending { None, Initialize, Plan, Replan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
+    enum class Pending { None, ReleaseInspect, Initialize, Plan, Replan, Apply, DeliveryPlan, DeliveryApply, Reconcile };
     enum class WriteKind { None, Timeline, Delivery };
 
     QStringList lockArguments() const;
     bool requiredInputs(QString *message) const;
+    bool releaseProfileSelected() const;
+    void invokeProjectInitialization();
+    bool acceptReleaseInspection(const QJsonObject &document, QString *message);
+    bool acceptReleaseProjectReceipt(const QJsonObject &document, QString *message) const;
+    bool acceptDeliveryPlan(const QJsonObject &document, QString *message);
+    bool acceptReleaseDeliveryReceipt(const QJsonObject &document, QString *message) const;
+    void resetDeliveryConsent();
     void setBusy(bool busy, const QString &status);
     void showDocumentSummary(const QJsonObject &document);
     bool startPreview(const QJsonObject &range);
@@ -72,6 +83,7 @@ private:
     QLineEdit *m_project = nullptr;
     QLineEdit *m_lock = nullptr;
     QLineEdit *m_projectId = nullptr;
+    QComboBox *m_mediaProfile = nullptr;
     QLineEdit *m_threshold = nullptr;
     QLineEdit *m_minimum = nullptr;
     QLineEdit *m_paddingBefore = nullptr;
@@ -79,7 +91,10 @@ private:
     QLineEdit *m_crossfade = nullptr;
     QLineEdit *m_previewSeek = nullptr;
     QLabel *m_status = nullptr;
+    QLabel *m_profileStatus = nullptr;
+    QLabel *m_featureLossSummary = nullptr;
     QLabel *m_previewSurface = nullptr;
+    QCheckBox *m_lossConsent = nullptr;
     QProgressBar *m_progress = nullptr;
     QTableView *m_reviewTable = nullptr;
     QTextEdit *m_planView = nullptr;
@@ -114,6 +129,15 @@ private:
     QString m_deliveryPreimage;
     QString m_outputDirectory;
     QString m_outputName;
+    QString m_releaseProfileId;
+    QString m_releaseProfileRevisionId;
+    QString m_releaseCombinationId;
+    QJsonObject m_releaseSourcePreimage;
+    QString m_deliveryFeatureLossText;
+    QString m_lossConsentPlanId;
+    bool m_releaseProfileQualified = false;
+    bool m_deliveryPlanAccepted = false;
     bool m_timelineCommitted = false;
+    bool m_timelineApplyRetired = false;
     bool m_reconcileAvailable = false;
 };

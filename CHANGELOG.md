@@ -17,3 +17,9 @@
 - Consume exact-major one-shot progress/cancel channels through inherited descriptors.
 - Add accessible names, deterministic focus order and locale-driven right-to-left layout.
 - Add a two-run real guided review/apply/delivery qualification with source immutability and reproducible output hashes.
+- Make the frozen `release-v1` media profile the explicit default GUI path while preserving a separate development archive path.
+- Qualify release sources before project creation and bind the exact profile revision, combination and source preimage to GUI state.
+- Select the pinned consumer MP4 output only for release-profile projects and validate its exact provider-authored delivery plan.
+- Display both `approximated` encoding-fidelity outcomes and require keyboard-accessible consent bound to the exact plan ID.
+- Validate the release delivery receipt, retire apply authorization after success or failure and preserve reconcile-only behavior.
+- Add deterministic real-façade release and refusal flows alongside the development regression.

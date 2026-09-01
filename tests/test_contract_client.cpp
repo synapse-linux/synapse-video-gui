@@ -4,11 +4,14 @@
 #include "main_window.h"
 #include "preview_session_client.h"
 
+#include <QCheckBox>
+#include <QComboBox>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -147,6 +150,16 @@ private slots:
         QVERIFY(!ContractClient::validateTerminal(data, QStringLiteral("synapse.video.delivery-receipt/v1"), &document, &code, &message, &reconcile));
         QCOMPARE(code, QStringLiteral("transaction.ambiguous"));
         QVERIFY(reconcile);
+    }
+    void projectsExactReleaseRefusalRule() {
+        QJsonObject document; QString code; QString message; bool reconcile = false;
+        const QByteArray data = R"({"schema":"synapse.video.error/v1","code":"media.profile-unsupported","message":"Unsupported source","retry":"never","commit_state":"not-committed","details":[{"kind":"release-media-rule","value":"input.frame-rate"}]})";
+        QVERIFY(!ContractClient::validateTerminal(
+            data, QStringLiteral("synapse.video.media-inspect-result/v1"),
+            &document, &code, &message, &reconcile));
+        QCOMPARE(code, QStringLiteral("media.profile-unsupported"));
+        QVERIFY(message.contains(QStringLiteral("input.frame-rate")));
+        QVERIFY(!reconcile);
     }
     void materializesBoundedReviewIntentWithoutOverwrite() {
         CutReviewModel model;
@@ -393,6 +406,9 @@ os.write(1,json.dumps(terminal,separators=(',',':')).encode())
         window.findChild<QLineEdit *>(QStringLiteral("sourcePath"))->setText(sourcePath);
         window.findChild<QLineEdit *>(QStringLiteral("projectRoot"))->setText(projectPath);
         window.findChild<QLineEdit *>(QStringLiteral("providerLock"))->setText(lockPath);
+        auto *mediaProfile = window.findChild<QComboBox *>(QStringLiteral("mediaProfile"));
+        QVERIFY(mediaProfile);
+        mediaProfile->setCurrentIndex(mediaProfile->findData(QStringLiteral("development")));
         auto *initialize = window.findChild<QPushButton *>(QStringLiteral("initializeProject"));
         auto *plan = window.findChild<QPushButton *>(QStringLiteral("planSilenceCut"));
         auto *replan = window.findChild<QPushButton *>(QStringLiteral("replanSelection"));
@@ -412,6 +428,59 @@ os.write(1,json.dumps(terminal,separators=(',',':')).encode())
         QTRY_VERIFY_WITH_TIMEOUT(apply->isEnabled(), 10000);
         QVERIFY(!replan->isEnabled());
     }
+    void qualifiesReleaseProfileBeforeProjectInitialization() {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString sourcePath = temporary.filePath(QStringLiteral("source.mp4"));
+        const QString lockPath = temporary.filePath(QStringLiteral("provider-lock.json"));
+        const QString projectPath = temporary.filePath(QStringLiteral("project"));
+        QVERIFY(QDir().mkdir(projectPath));
+        for (const QString &path : {sourcePath, lockPath}) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            QVERIFY(file.write("fixture") > 0);
+        }
+        const QString scriptPath = temporary.filePath(QStringLiteral("fake-release-facade"));
+        QFile script(scriptPath);
+        QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray fake = R"PY(#!/usr/bin/python3
+import json,os,sys
+
+def value(name):
+    return sys.argv[sys.argv.index(name)+1]
+request=value('--request-id')
+preimage={'id':'source:'+'a'*64,'content_sha256':'sha256:'+'a'*64,'size_bytes':'7'}
+if sys.argv[1:3] == ['source','inspect']:
+    assert value('--media-profile') == 'release-v1'
+    terminal={'schema':'synapse.video.media-inspect-result/v1','request_id':request,'inspection_id':'sha256:'+'b'*64,'source_preimage':preimage,'media_profile':{'profile_id':'org.synapse.video.media-profile.silence-cut-release','profile_revision_id':'sha256:e55b87ad4bd136bbcf2d8161ef593e31c2a2a1ec8d13e2e662415e10b716c10e','combination_id':'input.mp4-h264-aac-cfr-v1'}}
+elif sys.argv[1:3] == ['project','init']:
+    assert value('--media-profile') == 'release-v1'
+    terminal={'schema':'synapse.video.project-init-receipt/v1','request_id':request,'project_id':'project:video','revision_id':'sha256:'+'c'*64,'content_id':'sha256:'+'d'*64,'source_preimage':preimage,'commit_state':'committed','durability':'verified'}
+else:
+    raise SystemExit(9)
+os.write(1,json.dumps(terminal,separators=(',',':')).encode())
+)PY";
+        QCOMPARE(script.write(fake), fake.size());
+        script.close();
+        QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                     | QFileDevice::ExeOwner));
+
+        MainWindow window(scriptPath);
+        window.findChild<QLineEdit *>(QStringLiteral("sourcePath"))->setText(sourcePath);
+        window.findChild<QLineEdit *>(QStringLiteral("projectRoot"))->setText(projectPath);
+        window.findChild<QLineEdit *>(QStringLiteral("providerLock"))->setText(lockPath);
+        auto *profile = window.findChild<QComboBox *>(QStringLiteral("mediaProfile"));
+        auto *status = window.findChild<QLabel *>(QStringLiteral("mediaProfileStatus"));
+        auto *initialize = window.findChild<QPushButton *>(QStringLiteral("initializeProject"));
+        auto *plan = window.findChild<QPushButton *>(QStringLiteral("planSilenceCut"));
+        QVERIFY(profile && status && initialize && plan);
+        QCOMPARE(profile->currentData().toString(), QStringLiteral("release-v1"));
+        QTest::mouseClick(initialize, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(plan->isEnabled(), 10000);
+        QVERIFY(!profile->isEnabled());
+        QVERIFY(status->text().contains(QStringLiteral(
+            "sha256:e55b87ad4bd136bbcf2d8161ef593e31c2a2a1ec8d13e2e662415e10b716c10e")));
+    }
     void constructsWindowWithoutMediaAuthority() {
         MainWindow window(QStringLiteral("/bin/true"));
         QVERIFY(window.smokeReady());
@@ -422,11 +491,18 @@ os.write(1,json.dumps(terminal,separators=(',',':')).encode())
         QVERIFY(window.findChild<QObject *>(QStringLiteral("reconcileWrite")));
         const auto *source = window.findChild<QLineEdit *>(QStringLiteral("sourcePath"));
         const auto *review = window.findChild<QTableView *>(QStringLiteral("cutReviewTable"));
+        const auto *profile = window.findChild<QComboBox *>(QStringLiteral("mediaProfile"));
+        const auto *lossConsent = window.findChild<QCheckBox *>(QStringLiteral("lossConsent"));
         QVERIFY(source);
         QVERIFY(review);
+        QVERIFY(profile);
+        QVERIFY(lossConsent);
+        QCOMPARE(profile->currentData().toString(), QStringLiteral("release-v1"));
         QVERIFY(!source->accessibleName().isEmpty());
         QVERIFY(!review->accessibleName().isEmpty());
         QVERIFY(!review->accessibleDescription().isEmpty());
+        QVERIFY(!lossConsent->accessibleName().isEmpty());
+        QVERIFY(!lossConsent->isEnabled());
     }
     void projectsArabicAsRightToLeftWithoutChangingAuthority() {
         Localization localization;
