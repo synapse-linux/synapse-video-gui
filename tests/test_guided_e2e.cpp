@@ -1,7 +1,10 @@
 #include "main_window.h"
 
 #include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QCryptographicHash>
+#include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -64,6 +67,10 @@ private slots:
         const QString project = qEnvironmentVariable("SYNAPSE_VIDEO_GUIDED_PROJECT");
         const QString lock = qEnvironmentVariable("SYNAPSE_VIDEO_PROVIDER_LOCK");
         const QString output = qEnvironmentVariable("SYNAPSE_VIDEO_GUIDED_OUTPUT");
+        QString mediaProfile = qEnvironmentVariable("SYNAPSE_VIDEO_MEDIA_PROFILE");
+        if (mediaProfile.isEmpty()) mediaProfile = QStringLiteral("development");
+        QVERIFY(mediaProfile == QStringLiteral("development")
+                || mediaProfile == QStringLiteral("release-v1"));
         QVERIFY(!facade.isEmpty());
         QVERIFY(!source.isEmpty());
         QVERIFY(!project.isEmpty());
@@ -78,6 +85,11 @@ private slots:
         window.findChild<QLineEdit *>(QStringLiteral("projectRoot"))->setText(project);
         window.findChild<QLineEdit *>(QStringLiteral("providerLock"))->setText(lock);
         window.findChild<QLineEdit *>(QStringLiteral("projectId"))->setText(QStringLiteral("project:guided-e2e"));
+        auto *profile = window.findChild<QComboBox *>(QStringLiteral("mediaProfile"));
+        QVERIFY(profile);
+        const int profileIndex = profile->findData(mediaProfile);
+        QVERIFY(profileIndex >= 0);
+        profile->setCurrentIndex(profileIndex);
         window.show();
 
         auto *initialize = window.findChild<QPushButton *>(QStringLiteral("initializeProject"));
@@ -93,11 +105,19 @@ private slots:
         auto *reconcile = window.findChild<QPushButton *>(QStringLiteral("reconcileWrite"));
         auto *table = window.findChild<QTableView *>(QStringLiteral("cutReviewTable"));
         auto *status = window.findChild<QLabel *>(QStringLiteral("statusLabel"));
+        auto *profileStatus = window.findChild<QLabel *>(QStringLiteral("mediaProfileStatus"));
+        auto *lossSummary = window.findChild<QLabel *>(QStringLiteral("featureLossSummary"));
+        auto *lossConsent = window.findChild<QCheckBox *>(QStringLiteral("lossConsent"));
         QVERIFY(initialize && plan && replan && apply && previewProposal && previewFull);
         QVERIFY(play && close && deliveryPlan && deliveryApply && reconcile && table && status);
+        QVERIFY(profileStatus && lossSummary && lossConsent);
 
         QTest::mouseClick(initialize, Qt::LeftButton);
         QTRY_VERIFY_WITH_TIMEOUT(plan->isEnabled(), 300000);
+        if (mediaProfile == QStringLiteral("release-v1")) {
+            QVERIFY(profileStatus->text().contains(QStringLiteral(
+                "sha256:e55b87ad4bd136bbcf2d8161ef593e31c2a2a1ec8d13e2e662415e10b716c10e")));
+        }
         QTest::mouseClick(plan, Qt::LeftButton);
         QTRY_COMPARE_WITH_TIMEOUT(table->model()->rowCount(), 2, 300000);
         QTRY_VERIFY_WITH_TIMEOUT(apply->isEnabled(), 300000);
@@ -143,13 +163,63 @@ private slots:
 
         chooseNextOutput(output);
         QTest::mouseClick(deliveryPlan, Qt::LeftButton);
+        if (mediaProfile == QStringLiteral("release-v1")) {
+            QTRY_VERIFY_WITH_TIMEOUT(lossConsent->isEnabled(), 300000);
+            QVERIFY(!deliveryApply->isEnabled());
+            QVERIFY(lossSummary->text().contains(
+                QStringLiteral("media.audio.encoding-fidelity")));
+            QVERIFY(lossSummary->text().contains(
+                QStringLiteral("media.video.encoding-fidelity")));
+            QVERIFY(lossSummary->text().contains(QStringLiteral("approximated")));
+            lossConsent->setFocus();
+            QTest::keyClick(lossConsent, Qt::Key_Space);
+            QVERIFY(lossConsent->isChecked());
+        }
         QTRY_VERIFY_WITH_TIMEOUT(deliveryApply->isEnabled(), 300000);
         acceptNextQuestion();
         QTest::mouseClick(deliveryApply, Qt::LeftButton);
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(output), 600000);
         QTRY_VERIFY_WITH_TIMEOUT(reconcile->isEnabled(), 300000);
+        QVERIFY(!deliveryApply->isEnabled());
         QCOMPARE(sha256File(source), sourcePreimage);
         QVERIFY(QFileInfo(output).size() > 0);
+    }
+
+    void refusesUnsupportedReleaseSourceWithoutProjectWrite() {
+        const QString facade = qEnvironmentVariable("SYNAPSE_VIDEO_FACADE");
+        const QString source = qEnvironmentVariable("SYNAPSE_VIDEO_REFUSAL_SOURCE");
+        const QString project = qEnvironmentVariable("SYNAPSE_VIDEO_REFUSAL_PROJECT");
+        const QString lock = qEnvironmentVariable("SYNAPSE_VIDEO_PROVIDER_LOCK");
+        const QString expectedRule = qEnvironmentVariable("SYNAPSE_VIDEO_REFUSAL_RULE");
+        if (source.isEmpty()) QSKIP("No real release refusal fixture was requested.", 0);
+        QVERIFY(!facade.isEmpty());
+        QVERIFY(!project.isEmpty());
+        QVERIFY(!lock.isEmpty());
+        QVERIFY(!expectedRule.isEmpty());
+        const QByteArray sourcePreimage = sha256File(source);
+        QVERIFY(!sourcePreimage.isEmpty());
+        QVERIFY(QDir(project).entryList(
+            QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
+
+        MainWindow window(facade);
+        window.findChild<QLineEdit *>(QStringLiteral("sourcePath"))->setText(source);
+        window.findChild<QLineEdit *>(QStringLiteral("projectRoot"))->setText(project);
+        window.findChild<QLineEdit *>(QStringLiteral("providerLock"))->setText(lock);
+        window.findChild<QLineEdit *>(QStringLiteral("projectId"))->setText(
+            QStringLiteral("project:release-refusal"));
+        auto *profile = window.findChild<QComboBox *>(QStringLiteral("mediaProfile"));
+        auto *initialize = window.findChild<QPushButton *>(QStringLiteral("initializeProject"));
+        auto *plan = window.findChild<QPushButton *>(QStringLiteral("planSilenceCut"));
+        auto *status = window.findChild<QLabel *>(QStringLiteral("mediaProfileStatus"));
+        QVERIFY(profile && initialize && plan && status);
+        QCOMPARE(profile->currentData().toString(), QStringLiteral("release-v1"));
+        window.show();
+        QTest::mouseClick(initialize, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(status->text().contains(expectedRule), 300000);
+        QVERIFY(!plan->isEnabled());
+        QCOMPARE(sha256File(source), sourcePreimage);
+        QVERIFY(QDir(project).entryList(
+            QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
     }
 };
 
