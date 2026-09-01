@@ -184,6 +184,71 @@ bool providerValue(const QJsonValue &value) {
         && profiles.at(0) != profiles.at(1);
 }
 
+bool sandboxLockValue(const QJsonValue &value) {
+    if (!value.isObject()) return false;
+    const QJsonObject sandbox = value.toObject();
+    if (!exactKeys(sandbox, {"profile_id", "profile_revision_id", "profile", "tools"})
+        || sandbox.value(QStringLiteral("profile_id")).toString()
+            != QStringLiteral("org.synapse.video.sandbox.provider-bounded-v1")
+        || sandbox.value(QStringLiteral("profile_revision_id")).toString()
+            != QStringLiteral("sha256:1568b2638d15ee08988f12d2acec5ae81b9ebf07996b17a4b9ff6685859e1f5d")) {
+        return false;
+    }
+    const QJsonObject profile = sandbox.value(QStringLiteral("profile")).toObject();
+    if (!exactKeys(profile, {"major", "platform", "cgroup_manager", "memory_max_bytes",
+                             "memory_swap_max_bytes", "tasks_max", "cpu_quota_percent",
+                             "network", "root_filesystem", "writable_authority",
+                             "temporary_filesystem", "runtime_filesystem", "namespaces", "capabilities",
+                             "no_new_privileges", "parent_death", "scope_kill_mode"})
+        || profile.value(QStringLiteral("major")).toString() != QStringLiteral("1")
+        || profile.value(QStringLiteral("platform")).toString() != QStringLiteral("linux")
+        || profile.value(QStringLiteral("cgroup_manager")).toString() != QStringLiteral("systemd-user-scope-v1")
+        || profile.value(QStringLiteral("memory_max_bytes")).toString() != QStringLiteral("1073741824")
+        || profile.value(QStringLiteral("memory_swap_max_bytes")).toString() != QStringLiteral("0")
+        || profile.value(QStringLiteral("tasks_max")).toString() != QStringLiteral("64")
+        || profile.value(QStringLiteral("cpu_quota_percent")).toString() != QStringLiteral("800")
+        || profile.value(QStringLiteral("network")).toString() != QStringLiteral("private-namespace")
+        || profile.value(QStringLiteral("root_filesystem")).toString() != QStringLiteral("host-read-only")
+        || profile.value(QStringLiteral("writable_authority")).toString() != QStringLiteral("inherited-descriptors-only")
+        || profile.value(QStringLiteral("temporary_filesystem")).toString() != QStringLiteral("private-tmpfs")
+        || profile.value(QStringLiteral("runtime_filesystem")).toString() != QStringLiteral("private-tmpfs")
+        || profile.value(QStringLiteral("capabilities")).toString() != QStringLiteral("drop-all")
+        || !profile.value(QStringLiteral("no_new_privileges")).isBool()
+        || !profile.value(QStringLiteral("no_new_privileges")).toBool()
+        || profile.value(QStringLiteral("parent_death")).toString() != QStringLiteral("kill")
+        || profile.value(QStringLiteral("scope_kill_mode")).toString() != QStringLiteral("control-group")) {
+        return false;
+    }
+    const QJsonArray namespaces = profile.value(QStringLiteral("namespaces")).toArray();
+    const QStringList expectedNamespaces{
+        QStringLiteral("cgroup"), QStringLiteral("ipc"), QStringLiteral("mount"),
+        QStringLiteral("network"), QStringLiteral("pid"), QStringLiteral("user"),
+        QStringLiteral("uts"),
+    };
+    if (namespaces.size() != expectedNamespaces.size()) return false;
+    for (qsizetype index = 0; index < namespaces.size(); ++index) {
+        if (namespaces.at(index).toString() != expectedNamespaces.at(index)) return false;
+    }
+    const QJsonArray tools = sandbox.value(QStringLiteral("tools")).toArray();
+    if (tools.size() != 2) return false;
+    QSet<QString> toolIds;
+    for (const QJsonValue &toolValue : tools) {
+        if (!toolValue.isObject()) return false;
+        const QJsonObject tool = toolValue.toObject();
+        if (!exactKeys(tool, {"tool_id", "version", "binary_sha256",
+                              "version_text_sha256", "runtime_closure_sha256"})
+            || !boundedText(tool.value(QStringLiteral("version")))
+            || !canonicalHash(tool.value(QStringLiteral("binary_sha256")))
+            || !canonicalHash(tool.value(QStringLiteral("version_text_sha256")))
+            || !canonicalHash(tool.value(QStringLiteral("runtime_closure_sha256")))) {
+            return false;
+        }
+        toolIds.insert(tool.value(QStringLiteral("tool_id")).toString());
+    }
+    return toolIds == QSet<QString>{QStringLiteral("org.containers.bubblewrap"),
+                                    QStringLiteral("org.freedesktop.systemd-run")};
+}
+
 bool projectPreimageValue(const QJsonValue &value) {
     if (!value.isObject()) return false;
     const QJsonObject preimage = value.toObject();
@@ -328,7 +393,8 @@ bool PreviewSessionClient::loadExpectedProvider(const QStringList &arguments) {
     }
     const QJsonObject lock = outer.value(QStringLiteral("lock")).toObject();
     if (!exactKeys(lock, {"profile_id", "profile_revision_id", "platform", "architecture",
-                          "baseline", "providers", "effective_budgets"})) {
+                          "baseline", "providers", "effective_budgets", "sandbox"})
+        || !sandboxLockValue(lock.value(QStringLiteral("sandbox")))) {
         return false;
     }
     const QJsonArray providers = lock.value(QStringLiteral("providers")).toArray();
@@ -345,6 +411,25 @@ bool PreviewSessionClient::loadExpectedProvider(const QStringList &arguments) {
         }
         if (item.value(QStringLiteral("role_id")).toString() == QStringLiteral("provider.preview")) {
             if (!match.isEmpty()) return false;
+            const QJsonArray capabilities = item.value(QStringLiteral("capability_ids")).toArray();
+            QSet<QString> capabilityIds;
+            for (const QJsonValue &capability : capabilities) {
+                if (!boundedAscii(capability) || capabilityIds.contains(capability.toString())) return false;
+                capabilityIds.insert(capability.toString());
+            }
+            if (!capabilityIds.contains(QStringLiteral("runtime.sandbox"))) return false;
+            const QJsonArray qualificationRecords =
+                item.value(QStringLiteral("qualification_record_ids")).toArray();
+            QSet<QString> qualificationIds;
+            for (const QJsonValue &recordId : qualificationRecords) {
+                if (!canonicalHash(recordId) || qualificationIds.contains(recordId.toString())) return false;
+                qualificationIds.insert(recordId.toString());
+            }
+            const QSet<QString> expectedQualificationIds{
+                QStringLiteral("sha256:61174393c9f98e075f35c033633bc52239623eaf89a783a190ac829201fadb43"),
+                QStringLiteral("sha256:c9c09f797fdb4d284bbc8c74baf576211c842c3c68022533b1615d41ca7d0eff"),
+            };
+            if (qualificationIds != expectedQualificationIds) return false;
             match = {
                 {QStringLiteral("role_id"), item.value(QStringLiteral("role_id"))},
                 {QStringLiteral("provider_id"), item.value(QStringLiteral("provider_id"))},
