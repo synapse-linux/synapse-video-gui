@@ -1,16 +1,76 @@
 #include "contract_client.h"
+#include "cut_review_model.h"
+#include "localization.h"
 #include "main_window.h"
 #include "preview_session_client.h"
 
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QSignalSpy>
+#include <QTableView>
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <algorithm>
+
 namespace {
+QJsonObject reviewPlan() {
+    const auto hash = [](QChar value) {
+        return QStringLiteral("sha256:") + QString(64, value);
+    };
+    const auto point = [](const QString &num) {
+        return QJsonObject{{QStringLiteral("num"), num},
+                           {QStringLiteral("den"), QStringLiteral("1")}};
+    };
+    const auto range = [&point](const QString &domain, const QString &start,
+                                const QString &end) {
+        return QJsonObject{{QStringLiteral("domain"), domain},
+                           {QStringLiteral("start"), point(start)},
+                           {QStringLiteral("end"), point(end)}};
+    };
+    const QJsonArray proposals{
+        QJsonObject{
+            {QStringLiteral("observation_id"), hash(QLatin1Char('b'))},
+            {QStringLiteral("disposition"), QStringLiteral("include")},
+            {QStringLiteral("observation_range"), range(QStringLiteral("source-time"), QStringLiteral("1"), QStringLiteral("2"))},
+            {QStringLiteral("proposed_removal_range"), range(QStringLiteral("source-time"), QStringLiteral("1"), QStringLiteral("2"))},
+            {QStringLiteral("preview_range"), range(QStringLiteral("container-time"), QStringLiteral("0"), QStringLiteral("3"))},
+        },
+        QJsonObject{
+            {QStringLiteral("observation_id"), hash(QLatin1Char('a'))},
+            {QStringLiteral("disposition"), QStringLiteral("include")},
+            {QStringLiteral("observation_range"), range(QStringLiteral("source-time"), QStringLiteral("3"), QStringLiteral("4"))},
+            {QStringLiteral("proposed_removal_range"), range(QStringLiteral("source-time"), QStringLiteral("3"), QStringLiteral("4"))},
+            {QStringLiteral("preview_range"), range(QStringLiteral("container-time"), QStringLiteral("2"), QStringLiteral("5"))},
+        },
+    };
+    const QJsonObject review{
+        {QStringLiteral("schema"), QStringLiteral("synapse.video.silence-review-summary/v1")},
+        {QStringLiteral("analysis_plan_id"), hash(QLatin1Char('c'))},
+        {QStringLiteral("decision_id"), hash(QLatin1Char('d'))},
+        {QStringLiteral("selection_policy"), QStringLiteral("explicit-all-observations")},
+        {QStringLiteral("proposals"), proposals},
+    };
+    return {
+        {QStringLiteral("schema"), QStringLiteral("synapse.video.timeline-edit-plan/v1")},
+        {QStringLiteral("request_id"), QStringLiteral("request:test")},
+        {QStringLiteral("plan_id"), hash(QLatin1Char('e'))},
+        {QStringLiteral("plan"), QJsonObject{
+            {QStringLiteral("review"), review},
+            {QStringLiteral("project_preimage"), QJsonObject{
+                {QStringLiteral("project_id"), QStringLiteral("project:test")},
+                {QStringLiteral("revision_id"), hash(QLatin1Char('f'))},
+                {QStringLiteral("content_id"), hash(QLatin1Char('0'))},
+            }},
+        }},
+    };
+}
+
 bool writePreviewLock(const QString &path) {
     const QString providerHash = QStringLiteral("sha256:") + QString(64, QLatin1Char('d'));
     const QJsonObject engine{
@@ -87,6 +147,86 @@ private slots:
         QVERIFY(!ContractClient::validateTerminal(data, QStringLiteral("synapse.video.delivery-receipt/v1"), &document, &code, &message, &reconcile));
         QCOMPARE(code, QStringLiteral("transaction.ambiguous"));
         QVERIFY(reconcile);
+    }
+    void materializesBoundedReviewIntentWithoutOverwrite() {
+        CutReviewModel model;
+        QString error;
+        QVERIFY(model.loadPlan(reviewPlan(), &error));
+        QCOMPARE(model.rowCount(), 2);
+        QVERIFY(model.hasIncludedProposal());
+        QVERIFY(!model.dirty());
+        const QModelIndex second = model.index(1, CutReviewModel::Include);
+        QVERIFY(model.setData(second, Qt::Unchecked, Qt::CheckStateRole));
+        QVERIFY(model.dirty());
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString path = temporary.filePath(QStringLiteral("review-intent.json"));
+        QVERIFY(model.writeIntent(path, &error));
+        QVERIFY(!model.writeIntent(path, &error));
+        QFile file(path);
+        QCOMPARE(file.permissions() & (QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                                       | QFileDevice::ReadOther | QFileDevice::WriteOther),
+                 QFileDevice::Permissions{});
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QJsonObject intent;
+        QVERIFY(ContractClient::parseStrictObject(file.readAll(), &intent, &error));
+        QCOMPARE(intent.value(QStringLiteral("schema")).toString(),
+                 QStringLiteral("synapse.video.silence-review-intent/v1"));
+        const QJsonArray selections = intent.value(QStringLiteral("selections")).toArray();
+        QCOMPARE(selections.size(), 2);
+        QVERIFY(selections.at(0).toObject().value(QStringLiteral("observation_id")).toString()
+                < selections.at(1).toObject().value(QStringLiteral("observation_id")).toString());
+        const QSet<QString> dispositions{
+            selections.at(0).toObject().value(QStringLiteral("disposition")).toString(),
+            selections.at(1).toObject().value(QStringLiteral("disposition")).toString(),
+        };
+        const QSet<QString> expectedDispositions{
+            QStringLiteral("include"), QStringLiteral("exclude"),
+        };
+        QCOMPARE(dispositions, expectedDispositions);
+    }
+    void consumesProgressAndSendsExactCancellation() {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString scriptPath = temporary.filePath(QStringLiteral("fake-controlled-facade"));
+        QFile script(scriptPath);
+        QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray source = R"PY(#!/usr/bin/python3
+import json,os,sys
+
+def value(name):
+    index=sys.argv.index(name)
+    return sys.argv[index+1]
+events=int(value('--events-fd')); control=int(value('--control-fd')); request=value('--request-id')
+def emit(document):
+    os.write(events,(json.dumps(document,separators=(',',':'))+'\n').encode())
+emit({'schema':'synapse.video.progress/v1','request_id':request,'sequence':'1','event_kind':'phase','phase':'fixture.wait'})
+os.set_blocking(control,True)
+record=json.loads(os.fdopen(os.dup(control),'rb',buffering=0).readline())
+assert record['schema']=='synapse.video.cancel/v1' and record['request_id']==request
+emit({'schema':'synapse.video.cancel-ack/v1','request_id':request,'cancel_id':record['cancel_id'],'sequence':'2','commit_phase':'before-commit'})
+terminal={'schema':'synapse.video.error/v1','request_id':request,'apply_id':None,'provider':None,'code':'cancelled','category':'cancelled','message':'Cancelled','retry':'never','commit_state':'not-committed','details':[],'diagnostics_ref':None}
+os.write(1,json.dumps(terminal,separators=(',',':')).encode())
+raise SystemExit(8)
+)PY";
+        QCOMPARE(script.write(source), source.size());
+        script.close();
+        QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                     | QFileDevice::ExeOwner));
+        ContractClient client(scriptPath);
+        QSignalSpy progress(&client, &ContractClient::progressEvent);
+        QSignalSpy acknowledged(&client, &ContractClient::cancellationAcknowledged);
+        QSignalSpy failed(&client, &ContractClient::failed);
+        connect(&client, &ContractClient::progressEvent, &client,
+                [&client](const QJsonObject &) { QVERIFY(client.requestCancel()); });
+        QVERIFY(client.invoke({QStringLiteral("capabilities"), QStringLiteral("--provider-lock"),
+                               QStringLiteral("/unused")},
+                              QStringLiteral("synapse.video.facade-capabilities/v1")));
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 10000);
+        QCOMPARE(progress.count(), 1);
+        QCOMPARE(acknowledged.count(), 1);
+        QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("cancelled"));
+        QVERIFY(!failed.at(0).at(2).toBool());
     }
     void invokesPinnedFacadeWithoutShell() {
         const QString facade = qEnvironmentVariable("SYNAPSE_VIDEO_FACADE");
@@ -201,11 +341,101 @@ os.write(event,b'{"schema":"synapse.video.preview-open-result/v1","schema":"syna
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 10000);
         QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("provider.protocol-violation"));
     }
+    void drivesGuidedReviewAndProviderSideReplan() {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString sourcePath = temporary.filePath(QStringLiteral("source.mkv"));
+        const QString lockPath = temporary.filePath(QStringLiteral("provider-lock.json"));
+        const QString projectPath = temporary.filePath(QStringLiteral("project"));
+        QVERIFY(QDir().mkdir(projectPath));
+        for (const QString &path : {sourcePath, lockPath}) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            QVERIFY(file.write("fixture") > 0);
+        }
+        const QString planPath = temporary.filePath(QStringLiteral("plan.json"));
+        QFile planFile(planPath);
+        QVERIFY(planFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(planFile.write(QJsonDocument(reviewPlan()).toJson(QJsonDocument::Compact)) > 0);
+        planFile.close();
+
+        const QString scriptPath = temporary.filePath(QStringLiteral("fake-guided-facade"));
+        QFile script(scriptPath);
+        QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray fake = R"PY(#!/usr/bin/python3
+import json,os,sys
+
+def value(name):
+    index=sys.argv.index(name)
+    return sys.argv[index+1]
+request=value('--request-id'); events=int(value('--events-fd'))
+def emit(sequence,phase):
+    value={'schema':'synapse.video.progress/v1','request_id':request,'sequence':str(sequence),'event_kind':'phase','phase':phase}
+    os.write(events,(json.dumps(value,separators=(',',':'))+'\n').encode())
+emit(1,'facade.start')
+if sys.argv[1:3] == ['project','init']:
+    terminal={'schema':'synapse.video.project-init-receipt/v1','request_id':request,'revision_id':'sha256:'+'f'*64}
+elif sys.argv[1:3] in (['silence-cut','plan'],['silence-cut','replan']):
+    with open(os.path.join(os.path.dirname(__file__),'plan.json'),'r',encoding='utf-8') as stream:
+        terminal=json.load(stream)
+    terminal['request_id']=request
+else:
+    raise SystemExit(9)
+emit(2,'facade.complete')
+os.write(1,json.dumps(terminal,separators=(',',':')).encode())
+)PY";
+        QCOMPARE(script.write(fake), fake.size());
+        script.close();
+        QVERIFY(QFile::setPermissions(scriptPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                     | QFileDevice::ExeOwner));
+
+        MainWindow window(scriptPath);
+        window.findChild<QLineEdit *>(QStringLiteral("sourcePath"))->setText(sourcePath);
+        window.findChild<QLineEdit *>(QStringLiteral("projectRoot"))->setText(projectPath);
+        window.findChild<QLineEdit *>(QStringLiteral("providerLock"))->setText(lockPath);
+        auto *initialize = window.findChild<QPushButton *>(QStringLiteral("initializeProject"));
+        auto *plan = window.findChild<QPushButton *>(QStringLiteral("planSilenceCut"));
+        auto *replan = window.findChild<QPushButton *>(QStringLiteral("replanSelection"));
+        auto *apply = window.findChild<QPushButton *>(QStringLiteral("applyTimeline"));
+        auto *table = window.findChild<QTableView *>(QStringLiteral("cutReviewTable"));
+        QVERIFY(initialize && plan && replan && apply && table);
+        QTest::mouseClick(initialize, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(plan->isEnabled(), 10000);
+        QTest::mouseClick(plan, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(table->model()->rowCount(), 2, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(apply->isEnabled(), 10000);
+        const QModelIndex decision = table->model()->index(0, CutReviewModel::Include);
+        QVERIFY(table->model()->setData(decision, Qt::Unchecked, Qt::CheckStateRole));
+        QVERIFY(!apply->isEnabled());
+        QVERIFY(replan->isEnabled());
+        QTest::mouseClick(replan, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(apply->isEnabled(), 10000);
+        QVERIFY(!replan->isEnabled());
+    }
     void constructsWindowWithoutMediaAuthority() {
         MainWindow window(QStringLiteral("/bin/true"));
         QVERIFY(window.smokeReady());
         QVERIFY(window.findChild<QObject *>(QStringLiteral("planSilenceCut")));
+        QVERIFY(window.findChild<QObject *>(QStringLiteral("replanSelection")));
+        QVERIFY(window.findChild<QObject *>(QStringLiteral("previewProposal")));
+        QVERIFY(window.findChild<QObject *>(QStringLiteral("cancelOperation")));
         QVERIFY(window.findChild<QObject *>(QStringLiteral("reconcileWrite")));
+        const auto *source = window.findChild<QLineEdit *>(QStringLiteral("sourcePath"));
+        const auto *review = window.findChild<QTableView *>(QStringLiteral("cutReviewTable"));
+        QVERIFY(source);
+        QVERIFY(review);
+        QVERIFY(!source->accessibleName().isEmpty());
+        QVERIFY(!review->accessibleName().isEmpty());
+        QVERIFY(!review->accessibleDescription().isEmpty());
+    }
+    void projectsArabicAsRightToLeftWithoutChangingAuthority() {
+        Localization localization;
+        QVERIFY(localization.install(*qApp, QStringLiteral("ar")));
+        QCOMPARE(localization.activeLocale(), QStringLiteral("ar"));
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+        MainWindow window(QStringLiteral("/bin/true"));
+        QCOMPARE(window.layoutDirection(), Qt::RightToLeft);
+        qApp->setLayoutDirection(Qt::LeftToRight);
     }
 };
 
