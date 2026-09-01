@@ -9,22 +9,24 @@ The GUI accepts one administrator-selected absolute façade path and invokes it 
 1. explicitly choose the frozen release profile or the separate development profile;
 2. in release mode, qualify the source and materialize its exact profile revision, combination and content preimage before project creation;
 3. initialize the canonical project with the same selected profile;
-4. analyze and produce immutable timeline plan;
-5. display every provider-authored proposal and exact plan identity;
-6. capture a complete Remove/Keep decision set and request a provider-side re-plan without repeating analysis;
-7. preview an aligned proposal range before mutation;
-8. obtain explicit consent for the exact reviewed timeline plan;
-9. open a provider-owned read-only playback session over the committed full result;
-10. display negotiated RGB24 frames, route PCM to Qt audio, and project play/pause/seek/close/cancel controls;
-11. plan a new no-overwrite delivery using the profile-compatible output;
-12. for consumer MP4, display the exact audio/video `approximated` outcomes and require consent bound to that plan ID;
-13. validate the publication receipt and reconcile a possibly ambiguous write without retrying it.
+4. load a provider-derived 512-bin waveform and canonical segment/transition overview for the exact current revision;
+5. analyze and produce immutable timeline plan;
+6. overlay every provider-authored removal proposal and display the exact plan identity;
+7. capture a complete Remove/Keep decision set and request a provider-side re-plan without repeating analysis;
+8. preview an aligned proposal range before mutation;
+9. obtain explicit consent for the exact reviewed timeline plan and retire the stale overview when apply starts;
+10. load the new revision's provider-derived timeline overview;
+11. open a provider-owned read-only playback session over the committed full result;
+12. display negotiated RGB24 frames, route PCM to Qt audio, and project play/pause/seek/close/cancel controls;
+13. plan a new no-overwrite delivery using the profile-compatible output;
+14. for consumer MP4, display the exact audio/video `approximated` outcomes and require consent bound to that plan ID;
+15. validate the publication receipt and reconcile a possibly ambiguous write without retrying it.
 
-The GUI never invokes FFmpeg, decodes the source, maps timeline ranges or constructs filter graphs. `CutReviewModel` validates and projects provider-authored observation/removal/preview ranges, while the façade owns canonical review-decision and operation construction. One-shot operations use separate progress/control descriptors; playback uses provider-negotiated raw RGB24/PCM pipes. Every event is duplicate-key-scanned, exact-major/correlation/sequence validated and bounded before UI state advances.
+The GUI never invokes FFmpeg, decodes the source, maps timeline ranges or constructs filter graphs. `TimelineOverviewWidget` strictly validates and paints provider-authored peak, placement, transition and identity data; its proposal overlays come only from the existing review contract. `CutReviewModel` validates and projects provider-authored observation/removal/preview ranges, while the façade owns canonical review-decision and operation construction. One-shot operations use separate progress/control descriptors; playback uses provider-negotiated raw RGB24/PCM pipes. Every event is duplicate-key-scanned, exact-major/correlation/sequence validated and bounded before UI state advances.
 
 ## Maturity
 
-This is an **unqualified prototype**. It has no package, installation, deployment or general release claim. Two-run offscreen development and frozen-profile release flows pass, including one exact 60 fps refusal with no project write. The release result applies only to the named synthetic CFR25 H.264 High/AAC LC fixture and the already frozen profile. Accessible metadata, keyboard proposal/feature-loss controls and Arabic offscreen RTL layout are covered, but hands-on assistive technology, physical keyboard/RTL review, audible-device behavior, arbitrary media/ranges and complete translations remain future work.
+This is an **unqualified prototype**. It has no package, installation, deployment or general release claim. Two-run offscreen development and frozen-profile release flows pass, including deterministic provider-waveform/timeline identities and one exact 60 fps refusal with no project write. The release result applies only to the named synthetic CFR25 H.264 High/AAC LC fixture and the already frozen profile. Accessible metadata, keyboard proposal/feature-loss controls and Arabic offscreen RTL layout are covered, but hands-on assistive technology, physical keyboard/RTL review, audible-device behavior, arbitrary media/ranges and complete translations remain future work.
 
 The build creates all 64 pinned locale catalogs. Only `en_US` is authoritative source copy; other catalogs intentionally contain English fallback text and are development fallbacks, not completed translations.
 
@@ -34,7 +36,7 @@ The build creates all 64 pinned locale catalogs. Only `en_US` is authoritative s
 make test FACADE=/absolute/path/to/synapse-video
 ```
 
-The gate runs strict C++17 compilation, localization/source checks, fourteen Qt behavior tests, a real façade capabilities invocation, fake exact-major control/media sessions, release preflight coverage, guided re-plan coverage, Arabic RTL construction and invalid-locale fallback smoke.
+The gate runs strict C++17 compilation, localization/source checks, fifteen Qt behavior tests, a real façade capabilities invocation, fake exact-major control/media sessions, release preflight coverage, guided re-plan coverage, Arabic RTL construction and invalid-locale fallback smoke.
 
 A separately prepared source/project fixture can execute the real pinned preview provider through the GUI client:
 
@@ -62,7 +64,7 @@ python3 tools/qualify_guided_review.py \
   --output /absolute/new/private/audit-directory
 ```
 
-The qualifier performs two independent source → review → re-plan → proposal preview → apply → full preview → delivery flows and compares semantic identities and output bytes. In `release-v1` mode it also executes one exact-profile refusal, proves the project directory remains empty, checks the capability blob and validates the durable feature-loss receipt. Omitting `--media-profile` retains the development archive regression. Both modes remain synthetic offscreen qualifications.
+The qualifier performs two independent source → provider overview → review → re-plan → proposal preview → apply → refreshed overview → full preview → delivery flows and compares waveform, timeline, project and output identities. In `release-v1` mode it also executes one exact-profile refusal, proves the project directory remains empty, checks the capability blob and validates the durable feature-loss receipt. Omitting `--media-profile` retains the development archive regression. Both modes remain synthetic offscreen qualifications.
 
 ## License
 

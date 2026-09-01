@@ -17,6 +17,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QTableView>
@@ -135,16 +136,26 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
 
     auto *workflowButtons = new QHBoxLayout;
     m_initButton = new QPushButton(tr("&Initialize project"));
+    m_overviewButton = new QPushButton(tr("Load &timeline overview"));
     m_planButton = new QPushButton(tr("&Analyze and plan"));
     m_applyButton = new QPushButton(tr("Authorize timeline &apply"));
     m_initButton->setObjectName(QStringLiteral("initializeProject"));
+    m_overviewButton->setObjectName(QStringLiteral("loadTimelineOverview"));
     m_planButton->setObjectName(QStringLiteral("planSilenceCut"));
     m_applyButton->setObjectName(QStringLiteral("applyTimeline"));
     workflowButtons->addWidget(m_initButton);
+    workflowButtons->addWidget(m_overviewButton);
     workflowButtons->addWidget(m_planButton);
     workflowButtons->addWidget(m_applyButton);
     workflowButtons->addStretch(1);
     layout->addLayout(workflowButtons);
+
+    auto *overviewLabel = new QLabel(tr("Provider waveform and canonical timeline"));
+    overviewLabel->setObjectName(QStringLiteral("timelineOverviewHeading"));
+    m_timelineOverview = new TimelineOverviewWidget;
+    overviewLabel->setBuddy(m_timelineOverview);
+    layout->addWidget(overviewLabel);
+    layout->addWidget(m_timelineOverview);
 
     auto *reviewLabel = new QLabel(tr("Proposed silence removals"));
     reviewLabel->setObjectName(QStringLiteral("reviewHeading"));
@@ -250,12 +261,17 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     layout->addWidget(m_status);
     layout->addWidget(m_progress);
     layout->addWidget(m_planView);
-    setCentralWidget(central);
+    auto *scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("workflowScrollArea"));
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(central);
+    setCentralWidget(scroll);
     resize(1280, 900);
 
     connect(m_sourceBrowseButton, &QPushButton::clicked, this, &MainWindow::browseSource);
     connect(m_projectBrowseButton, &QPushButton::clicked, this, &MainWindow::browseProject);
     connect(m_initButton, &QPushButton::clicked, this, &MainWindow::initializeProject);
+    connect(m_overviewButton, &QPushButton::clicked, this, &MainWindow::loadTimelineOverview);
     connect(m_planButton, &QPushButton::clicked, this, &MainWindow::planSilenceCut);
     connect(m_replanButton, &QPushButton::clicked, this, &MainWindow::replanSelection);
     connect(m_applyButton, &QPushButton::clicked, this, &MainWindow::applyTimeline);
@@ -302,14 +318,20 @@ MainWindow::MainWindow(const QString &facadePath, QWidget *parent)
     setTabOrder(m_paddingBefore, m_paddingAfter);
     setTabOrder(m_paddingAfter, m_crossfade);
     setTabOrder(m_crossfade, m_previewSeek);
+    setTabOrder(m_previewSeek, m_initButton);
+    setTabOrder(m_initButton, m_overviewButton);
+    setTabOrder(m_overviewButton, m_planButton);
+    setTabOrder(m_planButton, m_applyButton);
+    setTabOrder(m_applyButton, m_timelineOverview);
+    setTabOrder(m_timelineOverview, m_reviewTable);
     mediaProfileChanged();
     setBusy(false, tr("Ready. No media operation has run."));
 }
 
 bool MainWindow::smokeReady() const {
     return m_session.isValid() && m_source && m_planView && m_previewSurface && m_initButton
-        && m_reviewTable && m_progress && m_mediaProfile && m_profileStatus
-        && m_lossConsent && m_featureLossSummary
+        && m_overviewButton && m_timelineOverview && m_reviewTable && m_progress
+        && m_mediaProfile && m_profileStatus && m_lossConsent && m_featureLossSummary
         && m_source->objectName() == QStringLiteral("sourcePath")
         && m_reviewTable->model() == &m_reviewModel;
 }
@@ -370,6 +392,10 @@ void MainWindow::mediaProfileChanged() {
     m_releaseProfileRevisionId.clear();
     m_releaseCombinationId.clear();
     m_releaseSourcePreimage = {};
+    m_sourcePreimage = {};
+    m_revisionId.clear();
+    m_contentId.clear();
+    if (m_timelineOverview) m_timelineOverview->clearOverview();
     resetDeliveryConsent();
     if (releaseProfileSelected()) {
         m_profileStatus->setText(tr(
@@ -457,6 +483,27 @@ bool MainWindow::acceptReleaseProjectReceipt(const QJsonObject &document,
         *message = tr("The release project receipt does not bind the qualified source and profile.");
         return false;
     }
+    return true;
+}
+
+bool MainWindow::acceptProjectSourcePreimage(const QJsonObject &document,
+                                             QString *message) {
+    const QJsonObject preimage = document.value(QStringLiteral("source_preimage")).toObject();
+    const QString contentHash = preimage.value(QStringLiteral("content_sha256")).toString();
+    bool sizeOk = false;
+    const qulonglong size = preimage.value(QStringLiteral("size_bytes")).toString()
+        .toULongLong(&sizeOk);
+    if (preimage.size() != 3
+        || !canonicalSha256(preimage.value(QStringLiteral("content_sha256")))
+        || preimage.value(QStringLiteral("id")).toString()
+            != QStringLiteral("source:") + contentHash.mid(7)
+        || !canonicalUnsigned(preimage.value(QStringLiteral("size_bytes")))
+        || !sizeOk || size == 0
+        || (releaseProfileSelected() && preimage != m_releaseSourcePreimage)) {
+        *message = tr("The project receipt source preimage is malformed or changed.");
+        return false;
+    }
+    m_sourcePreimage = preimage;
     return true;
 }
 
@@ -609,6 +656,7 @@ void MainWindow::setBusy(bool busy, const QString &status) {
     m_sourceBrowseButton->setEnabled(!locked && !hasProject);
     m_projectBrowseButton->setEnabled(!locked && !hasProject);
     m_initButton->setEnabled(!locked && !hasProject);
+    m_overviewButton->setEnabled(!locked && hasProject);
     m_planButton->setEnabled(!locked && hasProject && !m_timelineCommitted);
     m_replanButton->setEnabled(!locked && !m_timelineCommitted && m_reviewModel.dirty()
                                && m_reviewModel.hasIncludedProposal());
@@ -627,6 +675,7 @@ void MainWindow::setBusy(bool busy, const QString &status) {
     m_reconcileButton->setEnabled(!locked && m_reconcileAvailable
                                   && m_lastWrite != WriteKind::None);
     const bool cancellable = busy && (m_pending == Pending::ReleaseInspect
+                                      || m_pending == Pending::Overview
                                       || m_pending == Pending::Plan
                                       || m_pending == Pending::Replan
                                       || m_pending == Pending::DeliveryPlan);
@@ -666,6 +715,21 @@ void MainWindow::initializeProject() {
               << QStringLiteral("--media-profile") << kReleaseProfileSelector;
     setBusy(true, tr("Qualifying the source against the exact release media profile…"));
     if (!m_client.invoke(arguments, QStringLiteral("synapse.video.media-inspect-result/v1"))) {
+        operationFailed(QStringLiteral("client.busy"),
+                        tr("The façade cannot be started safely."), false);
+    }
+}
+
+void MainWindow::loadTimelineOverview() {
+    if (m_revisionId.isEmpty() || m_sourcePreimage.isEmpty()) return;
+    m_pending = Pending::Overview;
+    QStringList arguments{QStringLiteral("timeline"), QStringLiteral("overview")};
+    arguments << lockArguments() << QStringLiteral("--source") << m_source->text()
+              << QStringLiteral("--project-root") << m_project->text()
+              << QStringLiteral("--authorize-revision-id") << m_revisionId
+              << QStringLiteral("--wall-time-seconds") << QStringLiteral("120");
+    setBusy(true, tr("Decoding the bounded provider waveform and projecting the canonical timeline…"));
+    if (!m_client.invoke(arguments, QStringLiteral("synapse.video.timeline-overview/v1"))) {
         operationFailed(QStringLiteral("client.busy"),
                         tr("The façade cannot be started safely."), false);
     }
@@ -739,6 +803,7 @@ void MainWindow::applyTimeline() {
     m_timelineApplyId = QStringLiteral("apply:timeline:gui-")
         + QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_timelineApplyRetired = true;
+    m_timelineOverview->clearOverview();
     m_pending = Pending::Apply;
     m_lastWrite = WriteKind::Timeline;
     QStringList arguments{QStringLiteral("timeline"), QStringLiteral("apply")};
@@ -990,6 +1055,8 @@ void MainWindow::cancelOperation() {
 }
 
 void MainWindow::reviewSelectionChanged() {
+    m_timelineOverview->setProposalOverlays(
+        m_timelineCommitted ? QJsonArray{} : m_reviewModel.proposalOverlays());
     const QString status = m_reviewModel.hasIncludedProposal()
         ? tr("Review changed. Update the plan before authorizing the timeline edit.")
         : tr("Review changed. Select at least one removable proposal to continue.");
@@ -1024,6 +1091,7 @@ void MainWindow::showDocumentSummary(const QJsonObject &document) {
 
 void MainWindow::operationCompleted(const QJsonObject &document) {
     showDocumentSummary(document);
+    const Pending completedPending = m_pending;
     switch (m_pending) {
     case Pending::ReleaseInspect: {
         QString error;
@@ -1040,6 +1108,10 @@ void MainWindow::operationCompleted(const QJsonObject &document) {
     }
     case Pending::Initialize: {
         QString error;
+        if (!acceptProjectSourcePreimage(document, &error)) {
+            operationFailed(QStringLiteral("provider.protocol-violation"), error, true);
+            return;
+        }
         if (releaseProfileSelected()) {
             if (!acceptReleaseProjectReceipt(document, &error)) {
                 operationFailed(QStringLiteral("provider.protocol-violation"), error, true);
@@ -1048,7 +1120,10 @@ void MainWindow::operationCompleted(const QJsonObject &document) {
             m_profileStatus->setText(
                 tr("Release project initialized with profile revision %1.")
                     .arg(m_releaseProfileRevisionId));
-        } else if (!canonicalSha256(document.value(QStringLiteral("revision_id")))) {
+        } else if (!canonicalSha256(document.value(QStringLiteral("revision_id")))
+                   || !canonicalSha256(document.value(QStringLiteral("content_id")))
+                   || document.value(QStringLiteral("project_id")).toString()
+                       != m_projectId->text()) {
             operationFailed(QStringLiteral("provider.protocol-violation"),
                             tr("The project receipt revision identity is malformed."), true);
             return;
@@ -1057,6 +1132,25 @@ void MainWindow::operationCompleted(const QJsonObject &document) {
                 "Development project initialized. Qualified consumer delivery remains unavailable."));
         }
         m_revisionId = document.value(QStringLiteral("revision_id")).toString();
+        m_contentId = document.value(QStringLiteral("content_id")).toString();
+        m_timelineOverview->clearOverview();
+        break;
+    }
+    case Pending::Overview: {
+        QString error;
+        const QJsonObject expectedProjectPreimage{
+            {QStringLiteral("project_id"), m_projectId->text()},
+            {QStringLiteral("revision_id"), m_revisionId},
+            {QStringLiteral("content_id"), m_contentId},
+        };
+        if (!m_timelineOverview->setOverview(
+                document, expectedProjectPreimage, m_sourcePreimage, &error)) {
+            m_timelineOverview->clearOverview();
+            operationFailed(QStringLiteral("provider.protocol-violation"), error, false);
+            return;
+        }
+        m_timelineOverview->setProposalOverlays(
+            m_timelineCommitted ? QJsonArray{} : m_reviewModel.proposalOverlays());
         break;
     }
     case Pending::Plan:
@@ -1074,15 +1168,25 @@ void MainWindow::operationCompleted(const QJsonObject &document) {
         if (m_reviewModel.rowCount() > 0) {
             m_reviewTable->selectRow(0);
         }
+        m_timelineOverview->setProposalOverlays(m_reviewModel.proposalOverlays());
         break;
     }
-    case Pending::Apply:
-        m_revisionId = document.value(QStringLiteral("postimage")).toObject()
-            .value(QStringLiteral("revision_id")).toString();
+    case Pending::Apply: {
+        const QJsonObject postimage = document.value(QStringLiteral("postimage")).toObject();
+        if (postimage.value(QStringLiteral("project_id")).toString() != m_projectId->text()
+            || !canonicalSha256(postimage.value(QStringLiteral("revision_id")))
+            || !canonicalSha256(postimage.value(QStringLiteral("content_id")))) {
+            operationFailed(QStringLiteral("provider.protocol-violation"),
+                            tr("The timeline receipt postimage is malformed."), true);
+            return;
+        }
+        m_revisionId = postimage.value(QStringLiteral("revision_id")).toString();
+        m_contentId = postimage.value(QStringLiteral("content_id")).toString();
         m_timelineCommitted = true;
         m_reconcileAvailable = true;
         resetDeliveryConsent();
         break;
+    }
     case Pending::DeliveryPlan: {
         QString error;
         if (!acceptDeliveryPlan(document, &error)) {
@@ -1120,13 +1224,24 @@ void MainWindow::operationCompleted(const QJsonObject &document) {
         break;
     }
     m_pending = Pending::None;
-    setBusy(false, tr("Operation completed. Review the exact receipt before continuing."));
+    setBusy(false, completedPending == Pending::Overview
+        ? tr("Provider-derived waveform and canonical timeline loaded read-only.")
+        : tr("Operation completed. Review the exact receipt before continuing."));
 }
 
 void MainWindow::operationFailed(const QString &code, const QString &message, bool reconcileOnly) {
     m_planView->setPlainText(code + QStringLiteral("\n") + message);
     const Pending failedPending = m_pending;
     m_pending = Pending::None;
+    if (failedPending == Pending::Overview) {
+        m_timelineOverview->clearOverview();
+    }
+    if (failedPending == Pending::Initialize) {
+        m_sourcePreimage = {};
+        m_revisionId.clear();
+        m_contentId.clear();
+        m_timelineOverview->clearOverview();
+    }
     if ((failedPending == Pending::ReleaseInspect || failedPending == Pending::Initialize)
         && releaseProfileSelected()) {
         m_releaseProfileQualified = false;

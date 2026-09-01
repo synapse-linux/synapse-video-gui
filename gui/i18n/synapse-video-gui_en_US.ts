@@ -796,6 +796,36 @@ Combination: %3</translation>
             <source>Operation failed. No success is inferred.</source>
             <translation>Operation failed. No success is inferred.</translation>
         </message>
+        <message>
+            <location filename="../main_window.cpp" line="139" />
+            <source>Load &amp;timeline overview</source>
+            <translation>Load &amp;timeline overview</translation>
+        </message>
+        <message>
+            <location filename="../main_window.cpp" line="153" />
+            <source>Provider waveform and canonical timeline</source>
+            <translation>Provider waveform and canonical timeline</translation>
+        </message>
+        <message>
+            <location filename="../main_window.cpp" line="501" />
+            <source>The project receipt source preimage is malformed or changed.</source>
+            <translation>The project receipt source preimage is malformed or changed.</translation>
+        </message>
+        <message>
+            <location filename="../main_window.cpp" line="729" />
+            <source>Decoding the bounded provider waveform and projecting the canonical timeline…</source>
+            <translation>Decoding the bounded provider waveform and projecting the canonical timeline…</translation>
+        </message>
+        <message>
+            <location filename="../main_window.cpp" line="1210" />
+            <source>Provider-derived waveform and canonical timeline loaded read-only.</source>
+            <translation>Provider-derived waveform and canonical timeline loaded read-only.</translation>
+        </message>
+        <message>
+            <location filename="../main_window.cpp" line="1180" />
+            <source>The timeline receipt postimage is malformed.</source>
+            <translation>The timeline receipt postimage is malformed.</translation>
+        </message>
     </context>
     <context>
         <name>PreviewSessionClient</name>
@@ -908,6 +938,174 @@ Combination: %3</translation>
             <location filename="../preview_session_client.cpp" line="904" />
             <source>The preview close receipt is not correlated to the open session.</source>
             <translation>The preview close receipt is not correlated to the open session.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TimelineOverviewWidget</name>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="213" />
+            <source>Provider waveform and timeline overview</source>
+            <translation>Provider waveform and timeline overview</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="234" />
+            <source>The façade timeline overview violates its exact-major contract.</source>
+            <translation>The façade timeline overview violates its exact-major contract.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="256" />
+            <source>The provider timeline overview identity is invalid.</source>
+            <translation>The provider timeline overview identity is invalid.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="262" />
+            <source>The timeline overview profile is not provider-bound.</source>
+            <translation>The timeline overview profile is not provider-bound.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="265" />
+            <source>The timeline overview project preimage is malformed.</source>
+            <translation>The timeline overview project preimage is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="272" />
+            <source>The project changed before the timeline overview was accepted.</source>
+            <translation>The project changed before the timeline overview was accepted.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="276" />
+            <source>The timeline overview source preimage is malformed.</source>
+            <translation>The timeline overview source preimage is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="285" />
+            <source>The source changed before the timeline overview was accepted.</source>
+            <translation>The source changed before the timeline overview was accepted.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="289" />
+            <source>The timeline overview audio stream is malformed.</source>
+            <translation>The timeline overview audio stream is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="304" />
+            <source>The timeline overview audio stream is outside the bounded profile.</source>
+            <translation>The timeline overview audio stream is outside the bounded profile.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="308" />
+            <source>The timeline overview channel inventory is outside the bounded profile.</source>
+            <translation>The timeline overview channel inventory is outside the bounded profile.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="314" />
+            <source>The timeline overview channel inventory is malformed.</source>
+            <translation>The timeline overview channel inventory is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="320" />
+            <source>The provider waveform is malformed.</source>
+            <translation>The provider waveform is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="327" />
+            <source>The provider waveform identity is invalid.</source>
+            <translation>The provider waveform identity is invalid.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="361" />
+            <source>The provider waveform violates its bounded deterministic profile.</source>
+            <translation>The provider waveform violates its bounded deterministic profile.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="364" />
+            <source>The provider waveform amplitude scale is malformed.</source>
+            <translation>The provider waveform amplitude scale is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="371" />
+            <source>The provider waveform amplitude scale is unsupported.</source>
+            <translation>The provider waveform amplitude scale is unsupported.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="378" />
+            <source>The provider waveform contains an invalid peak.</source>
+            <translation>The provider waveform contains an invalid peak.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="383" />
+            <source>The provider timeline projection is malformed.</source>
+            <translation>The provider timeline projection is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="390" />
+            <source>The provider timeline projection identity is invalid.</source>
+            <translation>The provider timeline projection identity is invalid.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="401" />
+            <source>The provider timeline projection violates its exact-major contract.</source>
+            <translation>The provider timeline projection violates its exact-major contract.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="407" />
+            <source>The provider timeline inventory is outside the bounded profile.</source>
+            <translation>The provider timeline inventory is outside the bounded profile.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="413" />
+            <source>A provider timeline segment is malformed.</source>
+            <translation>A provider timeline segment is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="436" />
+            <source>A provider timeline segment violates its exact-major contract.</source>
+            <translation>A provider timeline segment violates its exact-major contract.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="442" />
+            <source>A provider timeline segment has malformed stream bindings.</source>
+            <translation>A provider timeline segment has malformed stream bindings.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="447" />
+            <source>A provider timeline segment omits the selected audio stream.</source>
+            <translation>A provider timeline segment omits the selected audio stream.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="457" />
+            <source>A provider timeline transition is malformed.</source>
+            <translation>A provider timeline transition is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="475" />
+            <source>A provider timeline transition violates its exact-major contract.</source>
+            <translation>A provider timeline transition violates its exact-major contract.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="481" />
+            <source>The timeline overview effect declaration is malformed.</source>
+            <translation>The timeline overview effect declaration is malformed.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="487" />
+            <source>The timeline overview is not declared read-only.</source>
+            <translation>The timeline overview is not declared read-only.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="567" />
+            <source>Provider-derived overview with %1 waveform bins, %2 timeline segments, and %3 cut proposals.</source>
+            <translation>Provider-derived overview with %1 waveform bins, %2 timeline segments, and %3 cut proposals.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="570" />
+            <source>No provider-derived timeline overview is loaded.</source>
+            <translation>No provider-derived timeline overview is loaded.</translation>
+        </message>
+        <message>
+            <location filename="../timeline_overview_widget.cpp" line="584" />
+            <source>Timeline overview is not loaded.</source>
+            <translation>Timeline overview is not loaded.</translation>
         </message>
     </context>
 </TS>

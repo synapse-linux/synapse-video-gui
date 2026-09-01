@@ -3,12 +3,22 @@
 Passed development gates:
 
 - GCC 16 strict C++17 build with warnings as errors and hardening flags;
-- 64/64 pinned locale inventory and 175 complete `en_US` source messages;
+- 64/64 pinned locale inventory and 214 complete `en_US` source messages;
 - shell/media-engine source boundary check;
-- fourteen Qt behavior tests plus init/cleanup for duplicate-key/exact-major terminals, exact release refusal detail, review-intent no-overwrite, progress/cancel, reconcile-only ambiguity, real façade invocation, fake bounded raw A/V session, guided re-plan, release preflight/project binding, accessibility metadata, RTL direction and window construction;
+- fifteen Qt behavior tests plus init/cleanup for duplicate-key/exact-major terminals, malformed overview refusal, exact release refusal detail, review-intent no-overwrite, progress/cancel, reconcile-only ambiguity, real façade invocation, fake bounded raw A/V session, guided re-plan, release preflight/project binding, accessibility metadata, RTL direction and window construction;
 - separately invoked real pinned-provider E2E: one-second range, 25 RGB24 frames, PCM endpoint consumed/discarded offscreen, correlated close receipt;
 - offscreen Arabic catalog plus explicit right-to-left layout assertion;
 - offscreen unknown-locale fallback smoke.
+
+Additional task-170 provider-derived overview evidence:
+
+- release and development guided flows each load one 512-bin signed-16 provider waveform and one canonical timeline segment before planning;
+- the exact same waveform identity is retained after the reviewed edit while the accepted timeline projection changes to two segments;
+- two independent runs reproduce waveform and initial/committed timeline-projection identities within each media profile;
+- source SHA-256 and project HEAD remain unchanged around both overview reads;
+- the widget recomputes nested/content identities and fails closed on unknown members, malformed bounds, wrong preimages, bad transition references or an unbound profile;
+- proposal overlays come from the exact review summary, track keyboard Remove/Keep changes and are cleared for the committed revision;
+- overview UI state is cleared when apply begins so a stale preimage is never presented as current.
 
 Additional task-169 release-GUI evidence:
 
@@ -39,4 +49,4 @@ Still unqualified:
 - cancellation across every real long-running engine phase and every ambiguous write boundary;
 - package, installation, target hardware and general release reproducibility;
 - media outside the frozen input envelope, including VFR, explicit color metadata, additional streams, arbitrary H.264/AAC profiles and durations beyond the profile;
-- waveform/timeline visualization, resource cgroup/sandbox enforcement and crash recovery beyond existing named fixtures.
+- waveform/timeline visualization beyond the named 512-bin release/development fixtures, interactive zoom or edit gestures, resource cgroup/sandbox enforcement and crash recovery beyond existing named fixtures.

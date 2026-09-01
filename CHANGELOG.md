@@ -23,3 +23,7 @@
 - Display both `approximated` encoding-fidelity outcomes and require keyboard-accessible consent bound to the exact plan ID.
 - Validate the release delivery receipt, retire apply authorization after success or failure and preserve reconcile-only behavior.
 - Add deterministic real-façade release and refusal flows alongside the development regression.
+- Add a provider-derived 512-bin waveform and canonical segment/transition overview without media decoding or timeline mapping in Qt.
+- Recompute and validate complete, waveform and timeline-projection identities against exact source/project preimages and provider binding.
+- Overlay provider-authored proposed-removal ranges, retire stale overview state before apply and require a fresh read for the committed revision.
+- Extend two-run release/development qualification with reproducible waveform/timeline identities and malformed-overview refusal coverage.
