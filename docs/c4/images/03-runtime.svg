@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="620" viewBox="0 0 980 620" role="img" aria-label="C4 Runtime View — One-Shot State Machine and 4-Pipe Preview">
+  <style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+  .subtitle { font-size: 12px; fill: #475569; }
+  .lane { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+  .group-label { font-size: 11px; font-weight: 700; fill: #1e293b; }
+  .msg { font-size: 10px; fill: #0f172a; }
+  .note { font-size: 9.5px; fill: #334155; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="980" height="620" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="28" y="34" class="title">Runtime View — One-Shot Transactions &amp; 4-Pipe Sandboxed Preview</text>
+  <text x="28" y="54" class="subtitle">Exact-major JSONL control/event channels, SHA-256 verification, sandbox pre-validation, and reconcile-only recovery (arc42 §6).</text>
+
+  <!-- Lifeline headers -->
+  <rect x="40" y="74" width="150" height="34" rx="6" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="115" y="95" text-anchor="middle" class="lane">MainWindow</text>
+  <line x1="115" y1="108" x2="115" y2="578" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <rect x="235" y="74" width="170" height="34" rx="6" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="320" y="95" text-anchor="middle" class="lane">ContractClient</text>
+  <line x1="320" y1="108" x2="320" y2="578" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <rect x="450" y="74" width="190" height="34" rx="6" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="545" y="95" text-anchor="middle" class="lane">PreviewSessionClient</text>
+  <line x1="545" y1="108" x2="545" y2="578" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <rect x="700" y="74" width="240" height="34" rx="6" fill="#475569" filter="url(#shadow)"/>
+  <text x="820" y="95" text-anchor="middle" class="lane">synapse-video Façade</text>
+  <line x1="820" y1="108" x2="820" y2="578" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <!-- Flow A box -->
+  <rect x="28" y="122" width="924" height="206" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="42" y="140" class="group-label">FLOW A — ONE-SHOT OPERATIONS (STAGES 1–10, 13–15: INSPECT, INIT, OVERVIEW, PLAN, REPLAN, APPLY, DELIVERY, RECONCILE)</text>
+
+  <line x1="115" y1="164" x2="318" y2="164" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <text x="216" y="158" text-anchor="middle" class="msg">1. invoke(argv, expectedSchema)</text>
+
+  <line x1="320" y1="190" x2="818" y2="190" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <text x="569" y="184" text-anchor="middle" class="msg">2. Direct QProcess argv + --request-id, --events-fd, --control-fd (sanitized env)</text>
+
+  <line x1="820" y1="218" x2="322" y2="218" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="571" y="212" text-anchor="middle" class="msg">3. JSONL progress/v1 &amp; cancel-ack/v1 (monotonic sequence, duplicate-key scanned)</text>
+
+  <line x1="320" y1="244" x2="818" y2="244" stroke="#b45309" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-amber)"/>
+  <text x="569" y="238" text-anchor="middle" class="msg">4. Optional bounded cancel/v1 on --control-fd (read-only / planning phases)</text>
+
+  <line x1="820" y1="272" x2="322" y2="272" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <text x="571" y="266" text-anchor="middle" class="msg">5. Single terminal JSON object on stdout (exact schema or error/v1)</text>
+
+  <line x1="320" y1="302" x2="117" y2="302" stroke="#b45309" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <text x="218" y="294" text-anchor="middle" class="msg">6. completed / failed(reconcileOnly)</text>
+  <text x="480" y="318" text-anchor="middle" class="note">Overview clears on apply; delivery consent binds plan_id; ambiguous write latches reconcile-only (no retry).</text>
+
+  <!-- Flow B box -->
+  <rect x="28" y="344" width="924" height="226" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="42" y="362" class="group-label">FLOW B — READ-ONLY 4-PIPE SANDBOXED PREVIEW SESSION (STAGES 8, 11–12: PROPOSAL RANGE OR FULL RESULT)</text>
+
+  <line x1="115" y1="388" x2="543" y2="388" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <text x="329" y="382" text-anchor="middle" class="msg">7. openSession(preview playback argv, expectedRevisionId)</text>
+
+  <rect x="448" y="400" width="194" height="32" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+  <text x="545" y="414" text-anchor="middle" class="note">8. Pre-validate private provider-lock</text>
+  <text x="545" y="426" text-anchor="middle" class="note">(sandbox profile, 2 tools, 2 qual IDs)</text>
+
+  <line x1="545" y1="452" x2="818" y2="452" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <text x="681" y="446" text-anchor="middle" class="msg">9. QProcess + --events-fd, --control-stdin, --video-fd, --audio-fd</text>
+
+  <line x1="820" y1="480" x2="547" y2="480" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="683" y="474" text-anchor="middle" class="msg">10. preview-open-result/v1 + monotonic preview-event/v1</text>
+
+  <line x1="545" y1="506" x2="818" y2="506" stroke="#b45309" stroke-width="1.4" marker-end="url(#arrow-amber)"/>
+  <text x="681" y="500" text-anchor="middle" class="msg">11. preview-control/v1 (play / pause / seek / close) or cancel/v1</text>
+
+  <line x1="820" y1="534" x2="547" y2="534" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <text x="683" y="528" text-anchor="middle" class="msg">12. Raw RGB24 frames -&gt; QImage; s16le PCM -&gt; QAudioSink</text>
+
+  <line x1="545" y1="556" x2="117" y2="556" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="331" y="550" text-anchor="middle" class="msg">13. frameReady / sessionClosed(preview-close-receipt/v1) / failed</text>
+
+  <text x="28" y="600" class="subtitle">Fail-closed: duplicate JSON keys, non-monotonic sequences, partial frames, endpoint overflow, or identity mismatch kill the child process.</text>
+</svg>

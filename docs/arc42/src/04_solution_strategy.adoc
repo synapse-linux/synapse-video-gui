@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: MIT
+[[section-solution-strategy]]
+== Solution Strategy
+
+`synapse-video-gui` achieves its quality goals through five focused architectural strategies, each backed by an accepted decision in <<section-design-decisions,§9 Architecture Decisions>>:
+
+[cols="2,4,2,2",options="header"]
+|===
+|Strategy |Architectural Approach |Addresses Quality Goal |ADR Reference
+
+|Single-Façade Direct-Argv Projection
+|Keep all media decoding, silence detection, timeline math, authorization, and sandbox construction out of Qt. Invoke one administrator-selected absolute `synapse-video` binary via `QProcess` with a stripped, deterministic environment (`HOME=/nonexistent`, `PATH=/usr/bin`, `LANG/LC_ALL=C.UTF-8`, `TZ=UTC`, `cwd=/`), enforced statically by `tools/check-source.py`.
+|Authority & Execution Isolation (#1)
+|link:../../adr/0001-single-facade-direct-argv-client.md[ADR-0001]
+
+|Fail-Closed Strict JSON & SHA-256 Identity Verification
+|Reject duplicate JSON object keys (including Unicode-escaped duplicates) via `StrictJsonScanner` before `QJsonDocument` parsing. Enforce exact-major `/v1` schemas, monotonic JSONL sequence numbers, bounded stream caps, and client-side canonical SHA-256 recomputation of overview, waveform, and timeline-projection identities.
+|Contract & Identity Integrity (#2), Reproducibility & Bounds (#4)
+|link:../../adr/0002-strict-content-identity-and-monotonic-jsonl.md[ADR-0002]
+
+|Client-Side Sandbox Lock Pre-Validation + 4-Pipe Preview
+|Refuse to create playback pipes unless `--provider-lock` passes strict POSIX regular-file checks and declares the exact `org.synapse.video.sandbox.provider-bounded-v1` profile/revision, both pinned tools (`org.containers.bubblewrap`, `org.freedesktop.systemd-run`), `runtime.sandbox`, and both canonical qualification record IDs. Stream negotiated raw `rgb24` frames to `QImage` and `s16le` PCM to `QAudioSink` over four ephemeral pipes with strict byte ceilings.
+|Authority & Execution Isolation (#1), Reproducibility & Bounds (#4)
+|link:../../adr/0003-prevalidated-sandbox-lock-and-four-pipe-preview.md[ADR-0003]
+
+|Explicit Profile Binding, Plan-ID-Bound Lossy Consent & Reconcile-Only Latch
+|Separate `release-v1` and `development` profiles; lock source/project/profile once initialized; bind keyboard lossy consent specifically to the active delivery `plan_id` for both `approximated` outcomes; retire apply authorization immediately; and latch ambiguous failures to read-only reconciliation without retry.
+|Safe Mutation & Ambiguity Recovery (#3)
+|link:../../adr/0004-plan-id-bound-lossy-consent-and-reconcile-only-latch.md[ADR-0004]
+
+|Embedded 64-Locale QRC & Keyboard-First Widgets
+|Compile all 64 pinned locale `.qm` files into the binary via Qt Resource System (`:/i18n/`), default and fall back deterministically to `en_US`, drive `QGuiApplication::setLayoutDirection()` from the resolved locale, and expose explicit tab order, mnemonics, checkable review cells, and accessible names/descriptions.
+|Localization & Keyboard Accessibility (#5)
+|— (Policy-driven; see <<section-concepts,§8>>)
+|===

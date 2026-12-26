@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+[[section-technical-risks]]
+== Risks and Technical Debt
+
+[cols="1,3,2,2,2,4,2",options="header"]
+|===
+|# |Item |Type |Impact |Likelihood / Priority |Mitigation |Reference
+
+|1
+|Unqualified prototype status (no package, installation, deployment, or general release claim)
+|Risk
+|High
+|High (Release blocker)
+|Preserve explicit prototype disclaimers in `README.md`, arc42, and `docs/usermanual/index.adoc`; execute dedicated packaging, hardening, and physical-hardware qualification before any release claim.
+|link:../../qualification.md[qualification.md]
+
+|2
+|Qt 6 Widgets + Multimedia UI vs future Synapse workspace QML graphical plugin standard (zero QML today)
+|Technical Debt
+|High
+|Medium (Planned migration)
+|Keep `ContractClient`, `PreviewSessionClient`, and `CutReviewModel` decoupled from `QWidget` presentation so a future bounded QML plugin pilot can reuse the typed Qt bridge and exact-major contracts without rewriting backend transport.
+|link:../../../AGENTS.md[AGENTS.md]
+
+|3
+|63 of 64 embedded locale catalogs are generated English fallbacks
+|Technical Debt
+|Medium
+|High (Pre-release)
+|Label fallback catalogs transparently as development-only (`tools/check-i18n.py`, `docs/localization.md`); complete human translation and per-locale UI/RTL review before claiming multilingual readiness.
+|link:../../localization.md[localization.md]
+
+|4
+|Existing C++ (`gui/*.{h,cpp}`, `tests/*.cpp`) and Python (`tools/*.py`) source files lack `SPDX-License-Identifier: MIT` comment headers
+|Technical Debt
+|Medium
+|High (Compliance)
+|Documented transparently here rather than mutating code on a documentation-only branch; add `SPDX-License-Identifier: MIT` headers to all first-party source and test files in a dedicated source branch with full build/test verification.
+|link:../../../LICENSE[LICENSE]
+
+|5
+|Offscreen-only CI verification (`QT_QPA_PLATFORM=offscreen`, discarded PCM)
+|Risk
+|High
+|High (Runtime)
+|Never treat offscreen passes as native Wayland/X11 rendering, audible-device A/V sync, or hands-on assistive-technology/physical-keyboard/RTL visual acceptance; schedule dedicated host-device qualification runs.
+|link:../../qualification.md[qualification.md]
+
+|6
+|Narrow synthetic single-fixture media envelope (5-second CFR25 H.264 High/AAC-LC or FFV1/PCM)
+|Risk
+|High
+|Medium
+|Fail closed on out-of-profile inputs (for example `input.frame-rate` on 60 fps); expand qualification fixtures to cover VFR, color metadata, multi-stream inputs, longer durations, and cancellation across all real engine phases before broadening support claims.
+|link:../../qualification.md[qualification.md]
+
+|7
+|Historical test count drift in `docs/qualification.md` (records 15 behavior tests vs 16 QtTest slots in `tests/test_contract_client.cpp` after commit `de9e34a`)
+|Technical Debt
+|Low
+|Low
+|Preserve historical `docs/qualification.md` intact as Appendix C while recording the exact 16-slot inventory (15 original + `rejectsUnrecognizedSandboxQualificationRecord`) in <<section-quality-scenarios,§10>>.
+|link:../../qualification.md[qualification.md]
+|===

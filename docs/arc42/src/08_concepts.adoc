@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: MIT
+[[section-concepts]]
+== Crosscutting Concepts
+
+=== Domain & Content-Identity Model
+
+* **Canonical Rational Time** — Timestamps, durations, seek points, sample rates, and frame rates are represented as reduced string-encoded rationals (`{"num": "<int>", "den": "<pos-int>"}`, `gcd(|num|, den) == 1`) scoped to explicit domains (`source-time` or `container-time`). `CutReviewModel` and `PreviewSessionClient` narrow magnitudes to `<= 10^9` to prevent cross-product overflow; `TimelineOverviewWidget` bounds magnitudes to `<= 10^12`.
+* **SHA-256 Content Addressing** — Sources (`source:<hex>` + `content_sha256` + `size_bytes`), project revisions (`project_id`, `revision_id`, `content_id`), plans (`plan_id`), receipts (`receipt_id`), and overview structures (`overview_id`, `waveform_id`, `timeline_projection_id`) are verified strictly as lowercase `sha256:[0-9a-f]{64}` digests.
+* **No GUI-Side Media or Timeline Math** — `CutReviewModel` only records `include`/`exclude` dispositions against provider-authored `observation_id` values; `TimelineOverviewWidget` paints only provider-validated peaks, placements, and proposal overlays.
+
+=== Security, Sandbox & Filesystem Hygiene
+
+* **Direct-Argv Execution Only** — Both `ContractClient` and `PreviewSessionClient` verify that `m_facadePath` is an absolute, regular, non-symlink executable and invoke it via `QProcess::start()` with a fixed environment (`HOME=/nonexistent`, `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`, `PATH=/usr/bin`, `TZ=UTC`), working directory `/`, and `ResetSignalHandlers | DisableCoreDumps`.
+* **Client-Side Sandbox Lock Pre-Validation** — Before allocating preview pipes, `PreviewSessionClient` opens `--provider-lock` with `O_RDONLY | O_CLOEXEC | O_NOFOLLOW`, asserts single-link uid-owned private regular file (`(st_mode & 0077) == 0`, `<= 4 MiB`), and requires exact `org.synapse.video.sandbox.provider-bounded-v1` settings, `org.containers.bubblewrap`, `org.freedesktop.systemd-run`, `runtime.sandbox`, and two canonical qualification record IDs.
+* **Private No-Overwrite Writes** — Ephemeral session artifacts live in `QTemporaryDir`. Review intents are created via `open(..., O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600)` and `fsync`, unlinking on partial write failure. Output publication enforces `"collision": "fail"`.
+
+=== Error Handling, Cancellation & Bounded Streams
+
+* **Strict Fail-Closed Parsing** — `StrictJsonScanner` rejects duplicate object members, control bytes `< 0x20`, and trailing data before `QJsonDocument::fromJson()`. Any schema mismatch, exit-code disagreement, incomplete JSONL line, or partial RGB24 frame fails the operation and kills active child processes.
+* **Reconcile-Only Ambiguity Latch** — Ambiguous failures (protocol violations, crashes, or `synapse.video.error/v1` declaring `retry: "reconcile-only"` or `commit_state: "ambiguous"`) disable apply retries and enable only read-only `project reconcile` or `delivery reconcile`.
+* **Bounded I/O Limits** — `ContractClient`: `64 MiB` stdout, `1 MiB` stderr, `4 MiB` event buffer, `65,536 B` event line. `PreviewSessionClient`: `4 MiB` terminal stdout, `1 MiB` stderr, `65,536 B` event/control line, `<= 1 GiB` video stream, `<= 256 MiB` audio stream, `8 MiB` audio queue, `256 KiB` `QAudioSink` buffer. `CutReviewModel`: `<= 16,384` proposals, `<= 4 MiB` intent JSON. `TimelineOverviewWidget`: `<= 512` waveform bins, `<= 16,384` segments/transitions, `<= 60 s` audio stream.
+* **Bounded Cancellation** — One-shot read-only/planning stages (`ReleaseInspect`, `Overview`, `Plan`, `Replan`, `DeliveryPlan`) allow at most one `synapse.video.cancel/v1` record over `--control-fd`. Preview sessions support `cancel/v1` over `--control-stdin`, closing the write channel immediately.
+
+=== Localization & Keyboard Accessibility
+
+* **64 Pinned Locales & Deterministic Fallback** — `Makefile` compiles `en_US` (`-fail-on-unfinished -fail-on-invalid`) plus 63 generated fallback `.ts`/`.qm` catalogs into `:/i18n/`. `Localization::install()` resolves exact locale, base language, or `en_US`, and sets `QGuiApplication::setLayoutDirection()` (reversing layout for RTL locales such as `ar` without altering IDs or `argv`).
+* **Keyboard & Screen-Reader Metadata** — `MainWindow` sets explicit `setTabOrder()`, label buddies/mnemonics (`&`), selectable status/profile/feature-loss labels, accessible names/descriptions on every input, table, overview widget, and consent checkbox, and checkable cells in `CutReviewModel`.
+
+=== Testability & Qualification Strategy
+
+* **Static Gates (`make check`)** — `tools/check-i18n.py` and `tools/check-source.py` guard locale inventory parity, `en_US` completeness, and zero shell/media-engine calls.
+* **Offscreen Behavioral Suite (`make test`)** — `tests/test_contract_client.cpp` drives unit, fake-session, real-façade capabilities, RTL, and window-construction checks under `QT_QPA_PLATFORM=offscreen`, plus CLI smoke launches (`--locale ar`, `--locale invalid_LOCALE`).
+* **Real-Façade Offscreen E2E** — `test-preview-e2e` validates 1-second real sandboxed RGB24/PCM delivery (PCM discarded offscreen); `tools/qualify_guided_review.py` + `test-guided-e2e` runs two independent end-to-end flows per profile and verifies semantic/byte reproducibility and 60 fps `input.frame-rate` refusal with zero project writes.

@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MIT
+[[section-architecture-constraints]]
+== Architecture Constraints
+
+=== Technical Constraints
+
+[cols="2,4",options="header"]
+|===
+|Constraint |Background & Enforcement
+
+|C++17 & Qt 6 Widgets + Multimedia (zero QML today)
+|The prototype builds exclusively against `Qt6Core`, `Qt6Gui`, `Qt6Widgets`, `Qt6Multimedia`, and `Qt6Test` with `-std=c++17 -Wall -Wextra -Wpedantic -Werror` (`Makefile`). There is zero QML in `develop@8d12736`; migration toward the Synapse workspace QML graphical plugin standard is tracked in <<section-technical-risks,§11 Technical Debt>>.
+
+|Single Administrator-Selected Façade Path
+|`gui/main.cpp` requires an absolute `--facade` path (exit code `2` otherwise). `ContractClient` and `PreviewSessionClient` reject relative paths, symlinks, non-files, and non-executables.
+
+|Zero Shell or Direct Media-Engine Calls
+|`tools/check-source.py` statically scans `gui/*.cpp` and fails the build if `std::system`, `system`, `popen`, `shell=true`, `ffmpeg`, or `ffprobe` appear.
+
+|Exact-Major `/v1` JSON & Descriptor Transport
+|Every façade call expects one exact `synapse.video.*/v1` terminal schema (or `synapse.video.error/v1`), scanned for duplicate keys and bounded in size. File descriptor numbers are passed on `argv`, never embedded in JSON.
+
+|Hardened, Reproducible Local Build Flags
+|`Makefile` enforces `-fstack-protector-strong -fPIC -march=x86-64 -mtune=generic`, `-Wl,-z,relro,-z,now -pie`, `-ffile-prefix-map` / `-fdebug-prefix-map` / `-fmacro-prefix-map`, and `SOURCE_DATE_EPOCH ?= 1` for `rcc`.
+
+|Private Local Filesystem Semantics
+|Source, project root, and provider lock must be absolute local non-symlink paths. Review intents are written with `O_CREAT \| O_EXCL \| O_NOFOLLOW` mode `0600` + `fsync`; provider locks must be uid-owned, single-link, regular, and mode-`0600`-compatible (`(st_mode & 0077) == 0`).
+|===
+
+=== Organizational & Policy Constraints
+
+[cols="2,4",options="header"]
+|===
+|Constraint |Background & Enforcement
+
+|MIT Licensing & SPDX Provenance
+|First-party source and documentation are licensed under the MIT License (`LICENSE`). Third-party dependencies (Qt 6, host toolchains) retain their own licenses. Missing SPDX headers in existing C++/Python sources are documented honestly in <<section-technical-risks,§11>>.
+
+|Synapse 64-Locale Inventory Policy
+|`gui/i18n/locales.txt` must match all 64 `synapseId` entries in `localization/LOCALIZATION-LOCALES.json` (`tools/check-i18n.py`). Authoritative UI copy and fallback are deterministic `en_US`; generated fallback catalogs are explicitly labeled development-only. Translated labels never become paths, commands, options, JSON keys, or IDs.
+
+|Unqualified Prototype Boundary
+|No packaging, system installation, deployment, or general release claim is permitted until native display, audible-device, assistive-technology, RTL visual, arbitrary-media, and translation gates are qualified separately.
+
+|Git Flow & Authorization Gate
+|Source work follows Git Flow (`feature/*` from/into `develop`; `main` holds accepted releases). Merging, pushing, tagging, packaging, or deploying requires separate authorization (`AGENTS.md`).
+
+|Public Documentation Independence
+|Documentation describes Synapse Video GUI on its own terms without naming or comparing against proprietary video editors.
+|===
+
+=== Conventions
+
+[cols="2,4",options="header"]
+|===
+|Convention |Rule
+
+|Documentation Language & Literals
+|English (`en_US`) prose for all architecture, user manual, and developer artifacts. Exact CLI/binary/contract literals (`synapse-video-gui`, `synapse-video`, `--locale`, `make check`, `make test`, `make test-preview-e2e`, `make test-guided-e2e`, schema IDs) remain verbatim.
+
+|Portable Links Only
+|All documentation links use repository-relative paths or `https://` URLs; local developer filesystem paths are prohibited.
+|===

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="600" viewBox="0 0 980 600" role="img" aria-label="C4 Container and Component View — Synapse Video GUI">
+  <style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+  .subtitle { font-size: 12px; fill: #475569; }
+  .group-label { font-size: 11px; font-weight: 700; fill: #334155; letter-spacing: 0.4px; }
+  .box-title { font-size: 12.5px; font-weight: 700; fill: #ffffff; }
+  .box-sub { font-size: 10px; fill: #e2e8f0; }
+  .edge-label { font-size: 9.5px; fill: #334155; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="980" height="600" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="28" y="34" class="title">C4 Building Block View — synapse-video-gui Process</text>
+  <text x="28" y="54" class="subtitle">Internal C++17 Qt 6 Widgets + Multimedia components and external IPC/storage boundaries (arc42 §5).</text>
+
+  <!-- Process boundary -->
+  <rect x="28" y="76" width="664" height="476" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="44" y="98" class="group-label">SYNAPSE-VIDEO-GUI PROCESS (C++17 / QT 6 WIDGETS + MULTIMEDIA, ZERO QML)</text>
+
+  <!-- Bootstrap & Localization -->
+  <rect x="48" y="114" width="290" height="84" rx="8" fill="#2563eb" filter="url(#shadow)"/>
+  <text x="193" y="138" text-anchor="middle" class="box-title">main.cpp &amp; Localization</text>
+  <text x="193" y="154" text-anchor="middle" class="box-sub">[CLI Bootstrap + Embedded QRC /i18n]</text>
+  <text x="193" y="169" text-anchor="middle" class="box-sub">Validates absolute --facade; loads 1 of 64 .qm</text>
+  <text x="193" y="183" text-anchor="middle" class="box-sub">catalogs (en_US fallback); sets RTL/LTR direction</text>
+
+  <!-- MainWindow -->
+  <rect x="382" y="114" width="290" height="100" rx="8" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="527" y="138" text-anchor="middle" class="box-title">MainWindow</text>
+  <text x="527" y="154" text-anchor="middle" class="box-sub">[15-Stage Silence Cut State Machine]</text>
+  <text x="527" y="169" text-anchor="middle" class="box-sub">Profile selector (release-v1 / development),</text>
+  <text x="527" y="183" text-anchor="middle" class="box-sub">QTemporaryDir session, plan-ID-bound consent,</text>
+  <text x="527" y="197" text-anchor="middle" class="box-sub">reconcile-only latch, keyboard tab order</text>
+
+  <!-- CutReviewModel -->
+  <rect x="48" y="264" width="290" height="96" rx="8" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="193" y="288" text-anchor="middle" class="box-title">CutReviewModel</text>
+  <text x="193" y="304" text-anchor="middle" class="box-sub">[QAbstractTableModel — Review Projection]</text>
+  <text x="193" y="319" text-anchor="middle" class="box-sub">Validates silence-review-summary/v1 (≤16,384);</text>
+  <text x="193" y="333" text-anchor="middle" class="box-sub">tracks Remove/Keep toggles; writes mode-0600</text>
+  <text x="193" y="347" text-anchor="middle" class="box-sub">O_EXCL silence-review-intent/v1 + fsync</text>
+
+  <!-- TimelineOverviewWidget -->
+  <rect x="382" y="264" width="290" height="96" rx="8" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="527" y="288" text-anchor="middle" class="box-title">TimelineOverviewWidget</text>
+  <text x="527" y="304" text-anchor="middle" class="box-sub">[QWidget — Read-Only Waveform/Timeline]</text>
+  <text x="527" y="319" text-anchor="middle" class="box-sub">Recomputes canonical SHA-256 overview/waveform/</text>
+  <text x="527" y="333" text-anchor="middle" class="box-sub">timeline IDs; validates 512 s16 peaks, segments,</text>
+  <text x="527" y="347" text-anchor="middle" class="box-sub">transitions; paints overlays; clears on apply</text>
+
+  <!-- ContractClient -->
+  <rect x="48" y="422" width="290" height="110" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="193" y="446" text-anchor="middle" class="box-title">ContractClient</text>
+  <text x="193" y="462" text-anchor="middle" class="box-sub">[One-Shot Direct-Argv QProcess Client]</text>
+  <text x="193" y="477" text-anchor="middle" class="box-sub">StrictJsonScanner (no duplicate keys), exact-major</text>
+  <text x="193" y="491" text-anchor="middle" class="box-sub">terminal validation, sanitized env, --events-fd</text>
+  <text x="193" y="505" text-anchor="middle" class="box-sub">(progress/cancel-ack) &amp; --control-fd (cancel/v1)</text>
+  <text x="193" y="519" text-anchor="middle" class="box-sub">Bounded stdout (64 MiB), stderr (1 MiB), events</text>
+
+  <!-- PreviewSessionClient -->
+  <rect x="382" y="422" width="290" height="110" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="527" y="446" text-anchor="middle" class="box-title">PreviewSessionClient</text>
+  <text x="527" y="462" text-anchor="middle" class="box-sub">[Long-Lived 4-Pipe Playback Client]</text>
+  <text x="527" y="477" text-anchor="middle" class="box-sub">Pre-validates provider-lock sandbox profile,</text>
+  <text x="527" y="491" text-anchor="middle" class="box-sub">2 tools, runtime.sandbox &amp; 2 qualification IDs;</text>
+  <text x="527" y="505" text-anchor="middle" class="box-sub">opens events/control/RGB24/PCM pipes;</text>
+  <text x="527" y="519" text-anchor="middle" class="box-sub">emits QImage &amp; writes s16le to QAudioSink</text>
+
+  <!-- External Systems (right column) -->
+  <rect x="726" y="122" width="226" height="100" rx="8" fill="#64748b" filter="url(#shadow)"/>
+  <text x="839" y="148" text-anchor="middle" class="box-title">Local Private Filesystem</text>
+  <text x="839" y="165" text-anchor="middle" class="box-sub">provider-lock.json (0600, no symlink)</text>
+  <text x="839" y="180" text-anchor="middle" class="box-sub">QTemporaryDir intents/plans</text>
+  <text x="839" y="195" text-anchor="middle" class="box-sub">Source, project root, new output</text>
+
+  <rect x="726" y="276" width="226" height="106" rx="8" fill="#475569" filter="url(#shadow)"/>
+  <text x="839" y="302" text-anchor="middle" class="box-title">synapse-video Façade</text>
+  <text x="839" y="319" text-anchor="middle" class="box-sub">One administrator-selected binary</text>
+  <text x="839" y="334" text-anchor="middle" class="box-sub">Exact-major v1 JSON contracts</text>
+  <text x="839" y="349" text-anchor="middle" class="box-sub">Sandboxed preview, timeline &amp;</text>
+  <text x="839" y="363" text-anchor="middle" class="box-sub">delivery providers</text>
+
+  <rect x="726" y="438" width="226" height="84" rx="8" fill="#64748b" filter="url(#shadow)"/>
+  <text x="839" y="464" text-anchor="middle" class="box-title">Qt Display &amp; Audio</text>
+  <text x="839" y="481" text-anchor="middle" class="box-sub">Wayland/X11 or offscreen QPA</text>
+  <text x="839" y="496" text-anchor="middle" class="box-sub">QAudioSink (Int16 PCM device)</text>
+
+  <!-- Internal edges -->
+  <line x1="338" y1="156" x2="380" y2="156" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="432" y1="214" x2="260" y2="262" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="527" y1="214" x2="527" y2="262" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="338" y1="312" x2="380" y2="312" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="339" y="294" width="40" height="13" rx="2" fill="#f8fafc"/>
+  <text x="359" y="303" text-anchor="middle" class="edge-label">overlays</text>
+
+  <line x1="418" y1="214" x2="210" y2="420" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="560" y1="214" x2="560" y2="420" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="520" y="378" width="80" height="14" rx="2" fill="#f8fafc"/>
+  <text x="560" y="388" text-anchor="middle" class="edge-label">open / control</text>
+
+  <!-- Boundary edges -->
+  <line x1="672" y1="452" x2="724" y2="352" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="338" y1="468" x2="724" y2="338" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="672" y1="490" x2="724" y2="480" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="672" y1="168" x2="724" y2="168" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="672" y1="440" x2="724" y2="212" stroke="#475569" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+  <rect x="668" y="250" width="54" height="14" rx="2" fill="#ffffff" fill-opacity="0.9"/>
+  <text x="695" y="260" text-anchor="middle" class="edge-label">lock read</text>
+
+  <text x="28" y="580" class="subtitle">Boundary enforced by tools/check-source.py: 0 shell invocations, 0 ffmpeg/ffprobe calls, 6 embedded C++17 translation units + main.cpp.</text>
+</svg>

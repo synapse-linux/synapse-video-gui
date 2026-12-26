@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: MIT
+[[section-introduction-and-goals]]
+== Introduction and Goals
+
+=== Requirements Overview
+
+`synapse-video-gui` (`0.1.0-dev6`, baseline `develop@8d12736`) is a minimal C++17 **Qt 6 Widgets + Multimedia** desktop frontend that projects the 15-stage `synapse-video` Silence Cut CLI workflow. It owns no media inspection, silence detection, timeline mapping, authorization, render, or publication semantics; all authoritative state transitions execute inside the administrator-selected `synapse-video` façade and its sandboxed providers.
+
+The prototype covers:
+
+* Explicit media-profile selection between the frozen `release-v1` profile (consumer MP4/H.264 High/AAC-LC) and the separate `development` archive profile (Matroska/FFV1/PCM).
+* Source qualification (in `release-v1` mode), canonical project initialization, and read-only provider-derived 512-bin waveform and timeline overview projection.
+* Silence analysis, keyboard-accessible `Remove`/`Keep` proposal review, private no-overwrite review intent creation, and provider-side re-planning without re-running analysis.
+* Pre-validated, sandboxed 4-pipe read-only live preview for both aligned proposal ranges and the committed full result.
+* Explicit consent for exact plan IDs (including plan-ID-bound keyboard consent for both `approximated` consumer MP4 fidelity outcomes), no-overwrite output publication, and reconcile-only recovery for ambiguous writes.
+* 64 embedded pinned Synapse locale catalogs (`en_US` authoritative source/fallback, 63 generated development fallback catalogs) with locale-driven RTL layout direction.
+
+[IMPORTANT]
+====
+**Maturity status:** `synapse-video-gui` is an **unqualified prototype**. It carries no package, installation, deployment, or general release claim. Passing automated evidence covers offscreen synthetic fixtures only (`QT_QPA_PLATFORM=offscreen`, discarded PCM).
+====
+
+=== Quality Goals
+
+[cols="1,2,4,3",options="header"]
+|===
+|Priority |Quality Goal |Motivation |Measurable Target
+
+|1
+|Authority & Execution Isolation
+|Prevent split media/project authority, shell injection, or unsandboxed preview launches.
+|`0` shell or `ffmpeg`/`ffprobe` invocations (`tools/check-source.py`); 100% of preview launches pre-validate the private provider lock and sandbox profile before opening pipes.
+
+|2
+|Contract & Identity Integrity
+|Ensure UI state never advances on malformed, shadowed, stale, or mismatched provider responses.
+|100% of terminals and JSONL events pass `StrictJsonScanner` (no duplicate keys), exact-major `/v1` schema, monotonic sequence, and SHA-256 preimage/overview verification (`test-contract-client`).
+
+|3
+|Safe Mutation & Ambiguity Recovery
+|Eliminate unintended lossy exports, double-applied writes, and overwritten files.
+|100% of consumer MP4 exports require plan-ID-bound keyboard consent for both `approximated` outcomes; ambiguous writes expose reconcile-only (`0` automatic retries); `0` source mutations across two-run `test-guided-e2e`.
+
+|4
+|Deterministic Reproducibility & Bounds
+|Keep memory, pipe payloads, and outputs bounded and verifiable across runs.
+|Strict buffer/byte caps on all descriptors; byte-identical mode-`0600` outputs and identical `waveform_id` / timeline projection IDs across two independent `tools/qualify_guided_review.py` runs.
+
+|5
+|Localization & Keyboard Accessibility
+|Support all 64 pinned Synapse release locales, RTL direction, and keyboard-driven review/consent.
+|`64/64` pinned locales and `214/214` finished `en_US` messages (`tools/check-i18n.py`); offscreen `--locale ar` RTL and `--locale invalid_LOCALE` fallback smoke gates pass.
+|===
+
+=== Stakeholders
+
+[cols="2,2,4",options="header"]
+|===
+|Role |Contact / Owner |Expectations
+
+|Video Editor / Operator
+|Local desktop user
+|Clear, keyboard-accessible Silence Cut review, waveform/timeline inspection, live preview, explicit consent before mutating or lossy delivery, and safe reconciliation after errors.
+
+|System Administrator
+|Host / Synapse Linux maintainer
+|Deterministic single-binary `--facade` binding, private provider lock enforcement, zero ambient `PATH`/shell execution, and auditable durable receipts.
+
+|Façade & Provider Maintainers
+|`synapse-video` contributors
+|Strict exact-major `/v1` client adherence without GUI-side media decoding, timeline derivation, or undocumented fallback paths.
+
+|Qualification & Release Reviewers
+|Synapse Linux QA / Governance
+|Honest prototype maturity boundaries, reproducible offscreen evidence, explicit tracking of unqualified gaps, and clean separation between architectural specs and qualification reports.
+|===

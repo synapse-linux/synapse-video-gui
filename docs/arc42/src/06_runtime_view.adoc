@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+[[section-runtime-view]]
+== Runtime View
+
+This chapter documents the architecturally significant runtime flows across the 15-stage Silence Cut workflow and the 4-pipe live preview boundary. Step-by-step operator instructions live in the link:../../usermanual/index.adoc[User Manual].
+
+image::../../c4/images/03-runtime.svg[Runtime sequence diagram showing Flow A one-shot exact-major operations with progress/cancel descriptors and Flow B pre-validated sandboxed 4-pipe live preview session,width=760]
+
+=== Scenario 1: Release Preflight & Canonical Project Initialization (Stages 1–3)
+
+1. The operator selects `release-v1` (default) or `development`, supplies absolute non-symlink paths for source, project root, and provider lock, and triggers project initialization.
+2. In `release-v1` mode, `MainWindow` first invokes `source inspect --media-profile release-v1` (`Pending::ReleaseInspect`). It accepts `synapse.video.media-inspect-result/v1` only if `media_profile` matches the frozen profile ID (`org.synapse.video.media-profile.silence-cut-release`), profile revision (`sha256:e55b87...`), and combination (`input.mp4-h264-aac-cfr-v1`) with a valid canonical `source_preimage`.
+3. On refusal (for example, a 60 fps source failing `input.frame-rate`), `ContractClient::validateTerminal()` surfaces the `release-media-rule` detail, `m_releaseProfileQualified` remains `false`, and `project init` is never invoked (leaving the project directory empty).
+4. Once qualified (or directly in `development` mode), `MainWindow` invokes `project init --media-profile <selected>`. It verifies `synapse.video.project-init-receipt/v1` returns the identical `source_preimage`, `commit_state == "committed"`, `durability == "verified"`, and valid `revision_id` / `content_id`, then locks source, project, lock, project ID, and profile inputs read-only.
+
+=== Scenario 2: Provider Overview, Analysis, Guided Review & Re-Plan (Stages 4–8)
+
+1. `timeline overview` fetches `synapse.video.timeline-overview/v1` authorized for the current `revision_id` (`--wall-time-seconds 120`). `TimelineOverviewWidget::setOverview()` recomputes SHA-256 identities and validates all bounds before painting the 512-bin waveform and canonical segments.
+2. `silence-cut plan` analyzes silence and writes immutable analysis and timeline plans into `QTemporaryDir`, returning `synapse.video.timeline-edit-plan/v1`. `CutReviewModel::loadPlan()` validates `silence-review-summary/v1` (`explicit-all-observations`) and pushes proposal removal ranges as read-only overlays onto `TimelineOverviewWidget`.
+3. Toggling `Remove`/`Keep` in `CutReviewModel` updates overlays immediately and marks the review dirty (`m_applyButton` disables; `m_replanButton` enables when at least one removable proposal stays selected).
+4. `Update selected cuts` writes a sorted, mode-`0600`, `O_EXCL` `silence-review-intent/v1` file into `QTemporaryDir` and invokes `silence-cut replan` without repeating silence analysis.
+5. Before committing, the operator can preview the selected proposal's provider-authored `preview_range` (`container-time`) through Scenario 4.
+
+=== Scenario 3: Authorized Timeline Apply & Stale Overview Retirement (Stages 9–10)
+
+1. Clicking `Authorize timeline apply` opens a confirmation dialog citing the exact `m_timelinePlanId`, `m_reviewModel.decisionId()`, and `m_timelinePreimage`.
+2. Immediately upon confirmation, `MainWindow` sets `m_timelineApplyRetired = true`, clears `TimelineOverviewWidget` (`clearOverview()` so a stale preimage can never remain visible), records `m_lastWrite = WriteKind::Timeline`, and invokes `timeline apply` with a fresh UUID `apply_id`.
+3. On `synapse.video.timeline-apply-receipt/v1`, `MainWindow` validates the `postimage` (`project_id`, `revision_id`, `content_id`), marks `m_timelineCommitted = true`, resets delivery consent, and allows the operator to load a fresh `timeline overview` for the committed revision.
+
+=== Scenario 4: Pre-Validated Sandboxed 4-Pipe Live Preview (Stages 8, 11–12)
+
+1. `PreviewSessionClient::openSession()` validates the façade path and executes `loadExpectedProvider()` against `--provider-lock` before allocating any pipe. Any lock, sandbox profile, tool, `runtime.sandbox`, or qualification-ID mismatch aborts launch immediately.
+2. On pass, `PreviewSessionClient` creates three non-blocking `O_CLOEXEC` pipes (`--events-fd`, `--video-fd`, `--audio-fd`) plus child `stdin` (`--control-stdin`), clears `FD_CLOEXEC` in the child modifier, and spawns `preview playback --authorize-revision-id <rev> --wall-time-seconds 300` (plus optional `--range-start`/`--range-end`).
+3. The first event line must be `synapse.video.preview-open-result/v1` (`sequence == 1`) matching `m_expectedRevisionId`, `m_expectedProviderIdentity`, exact `rgb24`/`s16le` endpoint formats, and byte ceilings (`<= 1 GiB` video, `<= 256 MiB` audio).
+4. During playback, `MainWindow` projects `play`, `pause`, `seek` (`NUM/DEN`), `close`, and `cancel` onto `--control-stdin`; `PreviewSessionClient` validates monotonic `preview-event/v1` / `cancel-ack/v1`, slices complete `width * height * 3` `rgb24` frames into `QImage::Format_RGB888`, and streams `s16le` PCM into `QAudioSink` (suspending/resuming/resetting on `paused`/`playing`/`seek`).
+5. On process exit, `PreviewSessionClient` rejects leftover partial records/frames and requires a correlated `synapse.video.preview-close-receipt/v1` whose `last_sequence` and scheduled/maximum endpoint byte counts match observed totals.
+
+=== Scenario 5: Plan-ID-Bound Delivery, Failure & Reconcile-Only Recovery (Stages 13–15)
+
+1. `delivery plan` requests `consumer-mp4-h264-aac-v1` (`.mp4` in `release-v1` mode) or `archive-matroska-ffv1-pcm-v1` (`.mkv` in `development` mode) with collision policy `"fail"`.
+2. In `release-v1` mode, `MainWindow::acceptDeliveryPlan()` validates both exact `approximated` outcomes (`media.audio.encoding-fidelity`, `media.video.encoding-fidelity`), displays them, and enables `lossConsent`. Checking `lossConsent` binds `m_lossConsentPlanId = m_deliveryPlanId`; planning again clears consent.
+3. `delivery apply` requires `m_lossConsentPlanId == m_deliveryPlanId` (in release mode) plus a final confirmation dialog, then invokes `delivery apply` with a unique `apply_id`. Completion validates `synapse.video.delivery-receipt/v1` and retires consent; failure also clears `m_deliveryPlanAccepted` and `m_lossConsentPlanId`.
+4. If either `timeline apply` or `delivery apply` ends with `reconcileOnly == true` (protocol violation, crash, exit mismatch, or `synapse.video.error/v1` with `retry == "reconcile-only"` or `commit_state == "ambiguous"`), `MainWindow` enables only `Reconcile last write` (`project reconcile` or `delivery reconcile`) and never offers an apply retry.

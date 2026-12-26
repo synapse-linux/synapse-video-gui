@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+[[section-building-block-view]]
+== Building Block View
+
+=== Level 1: `synapse-video-gui` Process Whitebox
+
+`synapse-video-gui` is compiled as a single C++17 Qt 6 Widgets + Multimedia executable (`build/synapse-video-gui`) with 64 embedded `.qm` locale catalogs (`build/qrc_resources.cpp`). It contains seven source modules under `gui/` with strict unidirectional boundaries toward the external `synapse-video` façade.
+
+image::../../c4/images/02-containers.svg[C4 Building Block diagram showing main.cpp and Localization, MainWindow, CutReviewModel, TimelineOverviewWidget, ContractClient, and PreviewSessionClient inside the synapse-video-gui process,width=760]
+
+[cols="2,4,3",options="header"]
+|===
+|Building Block |Responsibility |Interfaces / Files
+
+|`main.cpp` (CLI Bootstrap)
+|Initializes `QApplication` (`synapse-video-gui`, `0.1.0-dev6`), parses `--facade`, `--locale`, and `--smoke-test`, rejects non-absolute `--facade` (exit `2`), installs localization, constructs `MainWindow`, and supports offscreen smoke exit (`0` / `9`).
+|`gui/main.cpp`
+
+|`Localization`
+|Loads `:/i18n/locales.txt` (64 pinned IDs), resolves requested or system locale (exact match, base language, or `en_US` fallback), installs `:/i18n/synapse-video-gui_<locale>.qm`, and configures `QGuiApplication::setLayoutDirection()` (LTR/RTL).
+|`gui/localization.{h,cpp}`, `gui/i18n/locales.txt`, `gui/i18n/synapse-video-gui_en_US.ts`
+
+|`MainWindow`
+|Owns the 15-stage Silence Cut workflow UI (`QMainWindow` inside a `QScrollArea`), ephemeral `Pending` / `WriteKind` state machine, private `QTemporaryDir` session, `release-v1` vs `development` profile binding, plan-ID-bound feature-loss consent, reconcile-only latch, and deterministic keyboard tab order.
+|`gui/main_window.{h,cpp}`
+
+|`CutReviewModel`
+|`QAbstractTableModel` projecting provider-authored `silence-review-summary/v1` proposals (`Decision`, `Cut`, `Observed silence`, `Proposed removal`), tracking keyboard-checkable `Remove`/`Keep` state, emitting proposal overlays, and durably writing sorted `silence-review-intent/v1` JSON (`O_EXCL`, mode `0600`, `fsync`).
+|`gui/cut_review_model.{h,cpp}`
+
+|`TimelineOverviewWidget`
+|Read-only `QWidget` validating `synapse.video.timeline-overview/v1`, recomputing canonical SHA-256 `overview_id`, `waveform_id`, and `timeline_projection_id`, verifying 512-bin signed-16 peaks, canonical segments, transitions, and read-only effects, and painting waveform + segments + proposal overlays via `QPainter`.
+|`gui/timeline_overview_widget.{h,cpp}`
+
+|`ContractClient`
+|Executes one-shot `QProcess` invocations against the pinned façade with direct `argv`, sanitized environment, `--events-fd` / `--control-fd` pipes, `StrictJsonScanner`, monotonic `progress/v1` and `cancel-ack/v1` validation, bounded buffers, and exact-major terminal validation (`completed` / `failed(..., reconcileOnly)`).
+|`gui/contract_client.{h,cpp}`
+
+|`PreviewSessionClient`
+|Pre-validates `--provider-lock` sandbox/tool/capability/qualification invariants, launches long-lived `preview playback` over 4 ephemeral pipes (`--events-fd`, `--control-stdin`, `--video-fd`, `--audio-fd`), enforces negotiated frame/byte limits and monotonic sequence numbers, converts `rgb24` frames to `QImage`, streams `s16le` PCM to `QAudioSink`, and verifies `preview-close-receipt/v1`.
+|`gui/preview_session_client.{h,cpp}`
+|===
+
+=== Level 2: Key Internal Verification Sub-Blocks
+
+Three verification units enforce fail-closed invariants before any UI state mutates:
+
+* **`StrictJsonScanner` (`gui/contract_client.cpp`)** — Single-pass lexical validator invoked by both `ContractClient` and `PreviewSessionClient` before `QJsonDocument::fromJson()` to reject control characters, trailing bytes, and duplicate object keys (including escaped keys such as `\u0073chema`).
+* **Canonical SHA-256 Recomputer (`gui/timeline_overview_widget.cpp`)** — Deterministic sorted-key UTF-8 JSON serializer (`canonicalJson`) paired with `QCryptographicHash::Sha256` to re-derive `overview_id`, `waveform_id`, and `timeline_projection_id` and bind them against the active `expectedProjectPreimage` and `expectedSourcePreimage`.
+* **Provider Lock Pre-Validator (`gui/preview_session_client.cpp`)** — `loadExpectedProvider()` + `sandboxLockValue()` verify POSIX file safety (`O_NOFOLLOW`, regular file, single hard link, uid match, `0077` mask clear, `<= 4 MiB`), exact `org.synapse.video.sandbox.provider-bounded-v1` parameters/revision, both pinned sandbox tools, `runtime.sandbox`, and the two canonical qualification record IDs before any playback pipe is allocated.
