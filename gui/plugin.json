@@ -1,0 +1,39 @@
+{
+  "schema": "synapse.graphical-plugin-manifest/v1",
+  "id": "org.synapse.video",
+  "version": "0.1.0-alpha.1",
+  "hostApi": {
+    "id": "synapse.shell.graphical-plugin",
+    "minimumVersion": 1,
+    "maximumVersion": 1
+  },
+  "dependencies": [
+    {
+      "id": "synapse.video",
+      "api": "synapse.video/v1",
+      "required": true
+    }
+  ],
+  "surfaces": ["window"],
+  "entryPoints": [
+    {
+      "surface": "window",
+      "component": "MainWindow"
+    }
+  ],
+  "labels": {
+    "title": "videoTitle",
+    "description": "videoDescription"
+  },
+  "accessibility": {
+    "keyboardNavigation": true,
+    "screenReaderNames": true,
+    "rightToLeftLayout": true,
+    "focusPolicy": "host-managed"
+  },
+  "statePolicy": {
+    "hidden": "retain",
+    "reload": "defer-while-interaction-owner",
+    "backendOwner": "synapse.video"
+  }
+}

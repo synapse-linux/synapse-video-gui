@@ -2,6 +2,9 @@ CXX ?= c++
 PYTHON ?= python3
 QMAKE6 ?= qmake6
 LRELEASE6 ?= lrelease6
+PREFIX ?= /usr
+BINDIR ?= $(PREFIX)/bin
+DATADIR ?= $(PREFIX)/share
 BUILD_DIR ?= build
 SOURCE_DATE_EPOCH ?= 1
 FACADE ?= /usr/bin/synapse-video
@@ -26,7 +29,7 @@ TEST_TARGET = $(BUILD_DIR)/test-contract-client
 PREVIEW_TEST_TARGET = $(BUILD_DIR)/test-preview-e2e
 GUIDED_TEST_TARGET = $(BUILD_DIR)/test-guided-e2e
 
-.PHONY: all test test-preview-e2e test-guided-e2e check clean
+.PHONY: all test test-preview-e2e test-guided-e2e check install clean
 all: check $(TARGET)
 
 check:
@@ -90,6 +93,11 @@ test: check $(TARGET) $(TEST_TARGET)
 	QT_QPA_PLATFORM=offscreen SYNAPSE_VIDEO_FACADE=$(FACADE) SYNAPSE_VIDEO_PROVIDER_LOCK=$(abspath $(BUILD_DIR))/provider-lock.json $(TEST_TARGET)
 	QT_QPA_PLATFORM=offscreen $(TARGET) --facade $(FACADE) --locale ar --smoke-test
 	QT_QPA_PLATFORM=offscreen $(TARGET) --facade $(FACADE) --locale invalid_LOCALE --smoke-test
+
+install: $(TARGET)
+	install -D -m 0755 "$(TARGET)" "$(DESTDIR)$(BINDIR)/synapse-video-gui"
+	install -D -m 0644 gui/plugin.json "$(DESTDIR)$(DATADIR)/synapse/plugins/synapse-video-gui/plugin.json"
+	install -D -m 0644 LICENSE "$(DESTDIR)$(DATADIR)/licenses/synapse-video-gui/LICENSE"
 
 clean:
 	rm -rf $(BUILD_DIR)
