@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MIT
+[[section-appendices]]
+== Appendices
+
+Supporting technical notes, localization specifications, qualification records, release history, and repository agent rules live outside the 12 core arc42 chapters and are indexed below. The end-user guide (link:../../usermanual/index.adoc[User Manual]) is linked directly from link:../../../README.md[README.md] alongside this architecture document.
+
+[cols="1,3,5",options="header"]
+|===
+|Appendix |Document |Purpose
+
+|Appendix A
+|link:../../architecture.md[Original Component Architecture Notes (`docs/architecture.md`)]
+|Pre-arc42 narrative describing `MainWindow`, `CutReviewModel`, `TimelineOverviewWidget`, `ContractClient`, and `PreviewSessionClient` invariants.
+
+|Appendix B
+|link:../../localization.md[Localization Specification (`docs/localization.md`)]
+|64-locale Synapse inventory rules, `en_US` source/fallback policy, development fallback caveat, and RTL layout direction contract.
+
+|Appendix C
+|link:../../qualification.md[Qualification Status & Evidence (`docs/qualification.md`)]
+|Passed offscreen development gates (tasks 166, 169, 170, 171) and the explicit list of still-unqualified native, audible, translation, media, and packaging scopes.
+
+|Appendix D
+|link:../../../CHANGELOG.md[Changelog (`CHANGELOG.md`)]
+|Unreleased chronological record of prototype milestones up to `develop@8d12736`.
+
+|Appendix E
+|link:../../../AGENTS.md[Repository Agent Contract (`AGENTS.md`)]
+|Mandatory repository boundaries (exact-major client, direct-argv façade invocation, consent/reconcile-only rules, localization policy, Git Flow).
+|===

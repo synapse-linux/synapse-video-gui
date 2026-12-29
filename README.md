@@ -1,71 +1,57 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Synapse Video GUI
 
-Synapse Video GUI is a deliberately minimal Qt 6 projection of the `synapse-video` Silence Cut CLI workflow. It owns no media inspection, silence analysis, timeline mutation, authorization, render or publication semantics.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Development slice
+`synapse-video-gui` (`0.1.0-dev6`) is a minimal C++17 Qt 6 Widgets + Multimedia desktop projection of the `synapse-video` Silence Cut CLI workflow. It owns no media inspection, silence analysis, timeline mutation, authorization, render, or publication semantics; all media and project authority remains in the administrator-selected `synapse-video` façade and its sandboxed providers.
 
-The GUI accepts one administrator-selected absolute façade path and invokes it with direct `QProcess` argv. It lets the user provide a local source, private project root, provider lock and bounded Silence Cut parameters, then projects these exact CLI stages:
+> **Maturity:** **Unqualified prototype.** This repository carries no package, installation, deployment, or general release claim. Automated qualification covers offscreen synthetic fixtures only (`QT_QPA_PLATFORM=offscreen`, discarded PCM); native display rendering, audible-device playback, physical assistive-technology/RTL review, arbitrary media, and human translations remain unqualified.
 
-1. explicitly choose the frozen release profile or the separate development profile;
-2. in release mode, qualify the source and materialize its exact profile revision, combination and content preimage before project creation;
-3. initialize the canonical project with the same selected profile;
-4. load a provider-derived 512-bin waveform and canonical segment/transition overview for the exact current revision;
-5. analyze and produce immutable timeline plan;
-6. overlay every provider-authored removal proposal and display the exact plan identity;
-7. capture a complete Remove/Keep decision set and request a provider-side re-plan without repeating analysis;
-8. preview an aligned proposal range before mutation;
-9. obtain explicit consent for the exact reviewed timeline plan and retire the stale overview when apply starts;
-10. load the new revision's provider-derived timeline overview;
-11. open a provider-owned read-only playback session over the committed full result;
-12. display negotiated RGB24 frames, route PCM to Qt audio, and project play/pause/seek/close/cancel controls;
-13. plan a new no-overwrite delivery using the profile-compatible output;
-14. for consumer MP4, display the exact audio/video `approximated` outcomes and require consent bound to that plan ID;
-15. validate the publication receipt and reconcile a possibly ambiguous write without retrying it.
+## Key Features
 
-The GUI never invokes FFmpeg, decodes the source, maps timeline ranges or constructs filter graphs. `TimelineOverviewWidget` strictly validates and paints provider-authored peak, placement, transition and identity data; its proposal overlays come only from the existing review contract. `CutReviewModel` validates and projects provider-authored observation/removal/preview ranges, while the façade owns canonical review-decision and operation construction. One-shot operations use separate progress/control descriptors; playback uses provider-negotiated raw RGB24/PCM pipes. Before playback, the client reads a private regular provider lock and requires the exact sandbox profile, two pinned sandbox tools, the provider's `runtime.sandbox` capability and two canonical qualification record IDs. The façade remains the authority that verifies lock/registry hashes and executes the sandbox. Every event is duplicate-key-scanned, exact-major/correlation/sequence validated and bounded before UI state advances.
+- **15-Stage Silence Cut Projection** — Guides explicit `release-v1` (consumer MP4/H.264/AAC) or `development` (Matroska/FFV1/PCM) profile selection, source qualification, project initialization, overview, analysis, proposal review, re-plan, preview, apply, and no-overwrite delivery.
+- **Zero Shell or Media-Engine Invocation** — Invokes one administrator-selected absolute `synapse-video` path via direct `QProcess` argv with a sanitized environment (`tools/check-source.py` enforces zero `ffmpeg`, `ffprobe`, `system()`, or `popen()` calls).
+- **SHA-256 Verified Overview & Review** — `TimelineOverviewWidget` recomputes canonical SHA-256 identities for the provider-authored 512-bin waveform and timeline projection; `CutReviewModel` projects keyboard-checkable `Remove`/`Keep` decisions into private mode-`0600` no-overwrite review intents.
+- **Pre-Validated Sandboxed Live Preview** — Before opening 4 ephemeral pipes (events, control, RGB24 video to `QImage`, s16le PCM to `QAudioSink`), `PreviewSessionClient` validates the private provider lock (`org.synapse.video.sandbox.provider-bounded-v1`, two pinned sandbox tools, `runtime.sandbox`, and two qualification record IDs).
+- **Plan-ID-Bound Lossy Consent & Reconcile-Only Latch** — Requires explicit keyboard consent bound to the current delivery `plan_id` for both `approximated` consumer MP4 fidelity outcomes, retires apply authorization on completion or failure, and exposes read-only reconciliation without retrying ambiguous writes.
+- **64 Pinned Locale Catalogs** — Embeds all 64 pinned Synapse locale `.qm` catalogs with deterministic `en_US` source/fallback (214 complete `en_US` messages; 63 generated development fallback catalogs) and locale-driven RTL layout direction (`--locale ar` tested offscreen).
 
-## Maturity
+## Quick Start
 
-This is an **unqualified prototype**. It has no package, installation, deployment or general release claim. Two-run offscreen development and frozen-profile release flows pass, including deterministic provider-waveform/timeline identities and one exact 60 fps refusal with no project write. The release result applies only to the named synthetic CFR25 H.264 High/AAC LC fixture and the already frozen profile. Accessible metadata, keyboard proposal/feature-loss controls and Arabic offscreen RTL layout are covered, but hands-on assistive technology, physical keyboard/RTL review, audible-device behavior, arbitrary media/ranges and complete translations remain future work.
+### Prerequisites
 
-The build creates all 64 pinned locale catalogs. Only `en_US` is authoritative source copy; other catalogs intentionally contain English fallback text and are development fallbacks, not completed translations.
+- Linux host with a C++17 compiler, `pkg-config`, `python3`, `qmake6`, `lrelease6`, and Qt 6 development libraries (`Qt6Core`, `Qt6Gui`, `Qt6Widgets`, `Qt6Multimedia`, `Qt6Test`).
+- A built `synapse-video` façade binary at an administrator-selected absolute path.
 
-## Build and test
+### Build and Verify
 
-```text
+```sh
+# Static localization (64 locales / 214 en_US messages) and source-boundary checks
+make check
+
+# Build synapse-video-gui and run offscreen contract, RTL, and invalid-locale tests
 make test FACADE=/absolute/path/to/synapse-video
+
+# Optional offscreen E2E targets against prepared fixtures and a real façade
+make test-preview-e2e
+make test-guided-e2e
 ```
 
-The gate runs strict C++17 compilation, localization/source checks, fifteen Qt behavior tests, a real façade capabilities invocation, fake exact-major control/media sessions, release preflight coverage, guided re-plan coverage, Arabic RTL construction and invalid-locale fallback smoke.
+To run the prototype interactively against a pinned façade and optional locale:
 
-A separately prepared source/project fixture can execute the real pinned preview provider through the GUI client:
-
-```text
-make build/test-preview-e2e
-QT_QPA_PLATFORM=offscreen \
-SYNAPSE_VIDEO_FACADE=/absolute/path/to/synapse-video \
-SYNAPSE_VIDEO_PROVIDER_LOCK=/absolute/path/to/provider-lock.json \
-SYNAPSE_VIDEO_PREVIEW_SOURCE=/absolute/path/to/source.mkv \
-SYNAPSE_VIDEO_PREVIEW_PROJECT=/absolute/path/to/private-project \
-SYNAPSE_VIDEO_PREVIEW_REVISION=sha256:<revision> \
-build/test-preview-e2e
+```sh
+./build/synapse-video-gui --facade /absolute/path/to/synapse-video --locale en_US
 ```
 
-The offscreen E2E intentionally discards PCM and therefore is not an audible-device qualification.
+## Documentation
 
-Build and execute the complete guided review fixture through the real façade:
+- **[User Manual](docs/usermanual/index.adoc)** — End-user guide for façade/lock setup, the 15-stage Silence Cut workflow, `--locale`/RTL usage, and troubleshooting.
+- **[Architecture (arc42)](docs/arc42/arc42-template.adoc)** — System context, C4 views, runtime flows, quality requirements, technical risks, ADRs, and appendices indexing [architecture.md](docs/architecture.md), [localization.md](docs/localization.md), [qualification.md](docs/qualification.md), [CHANGELOG.md](CHANGELOG.md), and [AGENTS.md](AGENTS.md).
 
-```text
-make build/test-guided-e2e
-python3 tools/qualify_guided_review.py \
-  --facade /absolute/path/to/synapse-video \
-  --gui-test /absolute/path/to/build/test-guided-e2e \
-  --media-profile release-v1 \
-  --output /absolute/new/private/audit-directory
-```
+## Contributing
 
-The qualifier performs two independent source → provider overview → review → re-plan → proposal preview → apply → refreshed overview → full preview → delivery flows and compares waveform, timeline, project and output identities. In `release-v1` mode it also executes one exact-profile refusal, proves the project directory remains empty, checks the capability blob and validates the durable feature-loss receipt. Omitting `--media-profile` retains the development archive regression. Both modes remain synthetic offscreen qualifications.
+Development follows Git Flow (`feature/*` branches from and into `develop`). Review [AGENTS.md](AGENTS.md) before modifying contracts, localization catalogs, or workflow boundaries, and run `make check` and `make test` prior to review.
 
 ## License
 
-First-party source is MIT licensed.
+First-party source and documentation are licensed under the MIT License; see [LICENSE](LICENSE).

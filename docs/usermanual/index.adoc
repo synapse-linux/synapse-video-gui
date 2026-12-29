@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: MIT
+= Synapse Video GUI — User Manual
+:doctype: article
+:toc: left
+:toclevels: 3
+:icons: font
+:sectlinks:
+:sectanchors:
+
+This manual guides operators and administrators through launching `synapse-video-gui` (`0.1.0-dev6`), binding the administrator-selected `synapse-video` façade and private provider lock, executing the 15-stage Silence Cut workflow, choosing a GUI locale (including RTL layouts), and troubleshooting refusals or ambiguous writes. For architectural details, see link:../arc42/arc42-template.adoc[Architecture (arc42)].
+
+[IMPORTANT]
+====
+**Prototype Notice:** `synapse-video-gui` is an **unqualified prototype**. It has no distribution package, system installer, or general release claim. Automated verification covers offscreen synthetic fixtures only (`QT_QPA_PLATFORM=offscreen`, discarded audio PCM); native display rendering, audible-device playback, physical keyboard/assistive-technology/RTL visual review, non-English translations, and media outside the frozen profile remain unqualified.
+====
+
+== Prerequisites & Launch Setup
+
+=== 1. Obtain the Administrator-Selected Façade and Provider Lock
+
+`synapse-video-gui` never searches `PATH`, spawns a shell, or calls `ffmpeg` / `ffprobe`. Before launching the GUI, an administrator must:
+
+1. Provide the **absolute, non-symlink path** to an executable `synapse-video` binary (for example `/absolute/path/to/synapse-video`).
+2. Create a private, user-owned, mode-`0600` provider lock file (no symlinks or extra hard links) in a private directory:
+
+[source,sh]
+----
+/absolute/path/to/synapse-video provider-lock create \
+  --output /absolute/path/to/private/provider-lock.json
+----
+
+NOTE: Preview playback validates that the provider lock declares sandbox profile `org.synapse.video.sandbox.provider-bounded-v1`, both pinned sandbox tools (`org.containers.bubblewrap` and `org.freedesktop.systemd-run`), `runtime.sandbox` on `org.synapse.video.preview`, and both canonical qualification record IDs.
+
+=== 2. Build and Launch `synapse-video-gui`
+
+Build the local prototype binary and run static/offscreen checks first:
+
+[source,sh]
+----
+make check
+make test FACADE=/absolute/path/to/synapse-video
+----
+
+Launch the GUI with the absolute `--facade` path and optional `--locale`:
+
+[source,sh]
+----
+./build/synapse-video-gui \
+  --facade /absolute/path/to/synapse-video \
+  --locale en_US
+----
+
+* `--facade <path>` (required): Absolute path to the `synapse-video` executable. Non-absolute paths exit immediately with code `2`.
+* `--locale <id>` (optional): One of the 64 pinned Synapse locale identifiers (defaults to system locale, falling back to `en_US`).
+* `--smoke-test` (optional): Constructs the window offscreen and exits `0` when ready or `9` on failure.
+
+// TODO: capture screenshot of initial Synapse Video GUI main window showing source, private project root, provider lock, media profile selector, and Silence Cut parameter form
+
+== Walking the 15-Stage Silence Cut Workflow
+
+Every workflow stage corresponds to an exact-major `synapse-video` operation. Your original source file is never modified.
+
+=== Stages 1–3: Select Profile, Qualify Source, and Initialize Project
+
+1. Enter or browse for:
+   * **Local source** (`&Browse source…`) — absolute, non-symlink local video file.
+   * **Private project root** (`Choose &project…`) — absolute, non-symlink private directory (`0700`).
+   * **Provider lock** — absolute, non-symlink path to `provider-lock.json`.
+   * **Project ID** — canonical identifier (default `project:video`).
+2. Choose **Release media profile**:
+   * **Qualified Silence Cut release — MP4/H.264/AAC** (`release-v1`, default): Runs `source inspect` first to verify the frozen profile revision and combination (`input.mp4-h264-aac-cfr-v1`) before creating any project files. Unsupported sources (such as 60 fps files failing `input.frame-rate`) are refused with the project directory left empty.
+   * **Development archive prototype — Matroska/FFV1/PCM** (`development`): Separate lossless archive path (`.mkv`) that cannot publish consumer MP4 outputs.
+3. Click **Initialize project** (`Alt+I`). Once initialized, source, project root, lock, project ID, and profile inputs become read-only to preserve preimage binding.
+
+=== Stage 4: Load Provider-Derived Waveform & Timeline Overview
+
+1. Click **Load timeline overview** (`Alt+T`).
+2. `synapse-video-gui` fetches `timeline-overview/v1` for the exact current revision, verifies canonical SHA-256 digests (`overview_id`, `waveform_id`, `timeline_projection_id`) and preimages, and paints the read-only 512-bin signed-16 peak waveform and canonical segment bar.
+
+// TODO: capture screenshot of TimelineOverviewWidget displaying the 512-bin provider waveform, canonical timeline segments, and red/gray proposal overlays
+
+=== Stages 5–8: Analyze Silence, Review Proposals, Re-Plan, and Preview Proposal
+
+1. Adjust the bounded Silence Cut parameters if needed:
+   * **Silence threshold (dB)** (default `-50`)
+   * **Minimum silence (NUM/DEN)** (default `1/2`)
+   * **Padding before / after (NUM/DEN)** (default `3/25`)
+   * **Crossfade (NUM/DEN)** (default `1/25`)
+2. Click **Analyze and plan** (`Alt+A`). The façade produces immutable analysis and timeline plans in a private temporary directory, populates the **Proposed silence removals** table, and overlays every proposed removal range onto the waveform.
+3. Review each row in the table using the keyboard (`Tab` / arrow keys / `Space`) or mouse to toggle **Decision** between **Remove** and **Keep**. Each row displays the cut number, **Observed silence** (`source-time`), and **Proposed removal** (`source-time`).
+4. When you change any `Remove`/`Keep` toggle, click **Update selected cuts** (`Alt+U`) to write a private mode-`0600` no-overwrite review intent and request a provider-side re-plan without repeating silence analysis. At least one removable proposal must remain selected.
+5. Select any proposal row and click **Preview selected proposal** (`Alt+P`) to inspect the provider-authored aligned preview range before committing edits.
+6. During long-running read-only or planning steps (`source inspect`, `timeline overview`, `plan`, `replan`, `delivery plan`), click **Cancel current operation** (`Alt+O`) to send one bounded `cancel/v1` request.
+
+// TODO: capture screenshot of CutReviewModel proposal review table with keyboard focus and Remove/Keep decisions alongside the plan summary view
+
+=== Stages 9–10: Authorize Timeline Apply and Refresh Overview
+
+1. After reviewing the exact plan summary in **Exact plan and receipt details**, click **Authorize timeline apply** (`Alt+A` / `Authorize timeline apply`).
+2. Confirm the dialog listing the exact `plan_id`, `decision_id`, and `project_preimage`.
+3. Immediately when apply starts, the overview clears so a stale preimage is never shown as current, and apply authorization retires.
+4. After the committed receipt returns, click **Load timeline overview** again to verify and view the updated timeline projection for the committed revision.
+
+=== Stages 11–12: Live Full-Result Preview Playback
+
+1. Click **Open full result preview** (`Alt+F`).
+2. The GUI pre-validates `provider-lock.json` (sandbox profile, two pinned tools, `runtime.sandbox`, and both qualification IDs), opens four ephemeral pipes to `synapse-video preview playback`, renders RGB24 frames into **Video preview**, and routes signed-16 PCM to the default Qt Multimedia audio device when available.
+3. Use the transport controls:
+   * **Play** / **Pause** — toggles playback state and suspends/resumes audio output.
+   * **Seek** — seeks to the exact rational `NUM/DEN` entered in **Preview seek point (NUM/DEN)** (default `0/1`).
+   * **Close preview** — requests graceful shutdown and verifies `preview-close-receipt/v1`.
+   * **Cancel preview** — sends `cancel/v1` and closes the control channel.
+
+// TODO: capture screenshot of active Video preview surface with Play, Pause, Seek, Close preview, and Cancel preview controls enabled
+
+=== Stages 13–14: Plan No-Overwrite Output, Grant Lossy Consent, and Export
+
+1. Click **Plan new output** (`Alt+N`) and choose a **non-existing** output filename (`.mp4` in `release-v1` mode; `.mkv` in `development` mode). Existing files are never overwritten (`collision: "fail"`).
+2. In `release-v1` mode, read **Delivery feature-loss outcomes**. The GUI displays both provider-authored `approximated` outcomes:
+   * `media.audio.encoding-fidelity = approximated (aac-lc-192000-software-v1)`
+   * `media.video.encoding-fidelity = approximated (h264-libx264-crf18-software-v1)`
+3. Check **I authorize the listed approximated encoding-fidelity outcomes for this exact plan.** (`lossConsent`). Consent is bound strictly to the current delivery `plan_id`; generating a new delivery plan clears the checkbox.
+4. Click **Authorize export** (`Alt+E`) and confirm the exact `plan_id`, filename, and authorized approximations in the dialog.
+
+// TODO: capture screenshot of consumer MP4 feature-loss summary, plan-ID-bound lossConsent checkbox, and Authorize export confirmation dialog
+
+=== Stage 15: Verify Receipt and Reconcile Ambiguous Writes Without Retrying
+
+* On success, inspect the validated `delivery-receipt/v1` in **Exact plan and receipt details** (including output SHA-256, mode-`0600` publication, and verified feature-loss outcomes).
+* If either **Authorize timeline apply** or **Authorize export** fails ambiguously (process crash, protocol error, or `synapse.video.error/v1` with `reconcile-only` / `ambiguous`), **do not retry manually**. Click **Reconcile last write** (`Alt+R`) to run read-only `project reconcile` or `delivery reconcile` against the exact `apply_id`, `plan_id`, and `preimage_revision_id`.
+
+// TODO: capture screenshot of reconcile-only recovery state showing Reconcile last write enabled after an ambiguous write failure
+
+== Localization, RTL Layout, and Keyboard Accessibility
+
+* Pass `--locale <id>` at launch using any of the 64 pinned Synapse locale IDs in `gui/i18n/locales.txt` (for example `--locale ar`, `--locale de_DE`, `--locale ja_JP`). Unknown locales fall back deterministically to `en_US`.
+* Currently only `en_US` (`214` messages) contains authoritative translated copy; the other 63 compiled `.qm` catalogs contain English development fallback text so catalog loading and layout direction can be tested.
+* Right-to-left locales (such as `--locale ar`) automatically mirror Qt layout direction without altering CLI arguments, file paths, JSON keys, or SHA-256 identities:
+
+[source,sh]
+----
+./build/synapse-video-gui --facade /absolute/path/to/synapse-video --locale ar
+----
+
+* Every input control, workflow button, waveform widget, proposal table, and consent checkbox supports keyboard navigation (`Tab` order, `&` mnemonics, `Space` to toggle `Remove`/`Keep` and `lossConsent`) and screen-reader accessible names/descriptions.
+
+// TODO: capture screenshot of Arabic (--locale ar) right-to-left mirrored layout
+
+== Troubleshooting
+
+[cols="2,3,4",options="header"]
+|===
+|Symptom / Message |Likely Cause |Resolution
+
+|Immediate exit with status `2`
+|`--facade` was omitted or not an absolute path.
+|Pass `--facade /absolute/path/to/synapse-video` pointing to a regular non-symlink executable.
+
+|`Source, project and provider lock must be absolute local non-symlink paths.`
+|One or more paths are relative, missing, or symlinks.
+|Resolve paths to absolute local non-symlink locations; ensure the project directory exists (`0700`).
+
+|`Release profile was not accepted` with `Release media rule: input.frame-rate`
+|Input media violates the frozen `release-v1` envelope (e.g., 60 fps instead of qualified CFR25 H.264 High/AAC-LC).
+|Use media conforming to the frozen `release-v1` profile, or select the separate `development` archive profile for prototype testing (project directory remains untouched).
+
+|`The preview façade cannot be started safely.`
+|`provider-lock.json` is not private (`0600`), is a symlink/hard-linked, or lacks exact `org.synapse.video.sandbox.provider-bounded-v1`, both pinned tools, `runtime.sandbox`, or the two canonical qualification record IDs.
+|Regenerate the lock with `synapse-video provider-lock create`, verify `chmod 0600` and single link count, and confirm the façade matches the qualified sandbox build.
+
+|`Authorize export` remains disabled after planning consumer MP4
+|`lossConsent` is unchecked, or a new delivery plan cleared prior consent.
+|Review **Delivery feature-loss outcomes** and check **I authorize the listed approximated encoding-fidelity outcomes for this exact plan.** for the active `plan_id`.
+
+|`Operation failed. No success is inferred.` with **Reconcile last write** enabled
+|A mutating apply ended ambiguously (`reconcile-only` or protocol/process failure).
+|Click **Reconcile last write** to inspect authoritative project/output state read-only before deciding whether to re-plan. Never overwrite existing output files.
+
+|No sound during preview playback
+|No compatible `Int16` Qt Multimedia audio output device is active, or `QT_QPA_PLATFORM=offscreen` is set.
+|Verify the host default audio sink supports the negotiated sample rate and channel count; note audible-device playback remains unqualified in this prototype.
+|===

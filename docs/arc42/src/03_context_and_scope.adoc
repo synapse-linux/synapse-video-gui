@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MIT
+[[section-context-and-scope]]
+== Context and Scope
+
+=== Business Context
+
+`synapse-video-gui` sits between a human operator and the authoritative `synapse-video` Silence Cut backend. A system administrator supplies the absolute `synapse-video` façade path and private provider lock; the operator configures bounded Silence Cut parameters, inspects provider-derived waveform/timeline projections, reviews proposed cuts, previews proposal ranges or committed results, authorizes exact plan IDs, and reconciles ambiguous writes read-only.
+
+image::../../c4/images/01-system-context.svg[C4 System Context diagram showing Video Editor, System Administrator, Synapse Video GUI, synapse-video Façade CLI, Local Private Filesystem, and Host Display and Audio,width=760]
+
+=== Technical Context
+
+[cols="2,3,3,2",options="header"]
+|===
+|External Partner |Input (to GUI) |Output (from GUI) |Protocol / Channel
+
+|Video Editor / Operator
+|File selections, profile choice (`release-v1` / `development`), Silence Cut parameters, `Remove`/`Keep` toggles, preview controls, plan-ID consent, reconcile trigger
+|Waveform/timeline rendering, proposal table, live RGB24 video surface, PCM audio, localized status/progress, exact JSON summaries
+|Qt 6 Widgets / Keyboard & Pointer
+
+|System Administrator
+|`--facade <abs-path>`, optional `--locale <id>`, optional `--smoke-test`; private `provider-lock.json`
+|Process exit code (`0` ready/normal, `2` invalid `--facade`, `9` smoke failure)
+|CLI `argv` / Local POSIX file
+
+|`synapse-video` Façade CLI (One-Shot)
+|JSONL `progress/v1` & `cancel-ack/v1` on `--events-fd`; single terminal `/v1` JSON (or `error/v1`) on `stdout`; diagnostics on `stderr`
+|Direct `argv` subcommands (`source inspect`, `project init`, `timeline overview`, `silence-cut plan/replan`, `timeline apply`, `delivery plan/apply`, `project/delivery reconcile`); optional `cancel/v1` on `--control-fd`
+|Direct `QProcess` `argv` + inherited POSIX pipes + `stdout`/`stderr`
+
+|`synapse-video` Façade CLI (Preview Session)
+|JSONL `preview-open-result/v1`, `preview-event/v1`, `cancel-ack/v1` on `--events-fd`; raw `rgb24` frames on `--video-fd`; raw `s16le` PCM on `--audio-fd`; terminal `preview-close-receipt/v1` on `stdout`
+|Direct `argv` (`preview playback` with `--authorize-revision-id`, optional `--range-start`/`--range-end`); JSONL `preview-control/v1` (`play`, `pause`, `seek`, `close`) or `cancel/v1` on `--control-stdin`
+|Direct `QProcess` `argv` + 4 ephemeral POSIX pipes + `stdout`/`stderr`
+
+|Local Private Filesystem
+|Private `provider-lock.json` (`O_RDONLY \| O_NOFOLLOW`, uid-owned, single-link, `0600`-compatible, `<= 4 MiB`); path metadata checks (`QFileInfo`)
+|Private `QTemporaryDir` session files; mode-`0600` `O_EXCL` `silence-review-intent/v1` JSON + `fsync`; path bindings passed to façade
+|POSIX `open`/`read`/`write`/`fsync` & Qt `QTemporaryDir`
+
+|Host Display & Audio Subsystem
+|Default audio device capability check (`QMediaDevices::defaultAudioOutput`)
+|`QWidget` painting, scaled `QImage` (`Format_RGB888`) pixmaps, `Int16` PCM stream (`QAudioSink`, `256 KiB` buffer)
+|Wayland/X11 or `QT_QPA_PLATFORM=offscreen` + Qt Multimedia
+|===
+
+Detailed component notes and historical design prose remain available in link:../../architecture.md[docs/architecture.md] (indexed in <<section-appendices,Appendices>>).

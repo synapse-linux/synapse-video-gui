@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MIT
+[[section-design-decisions]]
+== Architecture Decisions
+
+Each architectural decision is maintained as a single source of truth under `docs/adr/`. Decision rationales and consequences are not duplicated across other chapters.
+
+[cols="1,5,2,2",options="header"]
+|===
+|ADR |Title |Status |Date / Supersedes
+
+|link:../../adr/0001-single-facade-direct-argv-client.md[ADR-0001]
+|Single-Façade Direct-Argv `QProcess` Client with Zero Media-Engine Dependency
+|Accepted
+|2026-08-31
+
+|link:../../adr/0002-strict-content-identity-and-monotonic-jsonl.md[ADR-0002]
+|Strict SHA-256 Content-Identity Verification and Monotonic JSONL State Machine
+|Accepted
+|2026-09-01
+
+|link:../../adr/0003-prevalidated-sandbox-lock-and-four-pipe-preview.md[ADR-0003]
+|Pre-Validated Sandbox Provider Lock and 4-Pipe Live RGB24/PCM Preview
+|Accepted
+|2026-09-01
+
+|link:../../adr/0004-plan-id-bound-lossy-consent-and-reconcile-only-latch.md[ADR-0004]
+|Plan-ID-Bound Keyboard Lossy Consent and Reconcile-Only Ambiguity Latch
+|Accepted
+|2026-09-01
+|===

@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+[[section-glossary]]
+== Glossary
+
+[cols="2,5",options="header"]
+|===
+|Term |Definition
+
+|Approximated (Feature-Loss Outcome)
+|A provider-declared delivery fidelity outcome indicating lossy re-encoding relative to the source (`media.audio.encoding-fidelity = approximated` with basis `aac-lc-192000-software-v1`, and `media.video.encoding-fidelity = approximated` with basis `h264-libx264-crf18-software-v1` in `release-v1` consumer MP4 delivery).
+
+|Development Archive Profile (`development`)
+|Non-release prototype profile producing lossless Matroska/FFV1/PCM output (`archive-matroska-ffv1-pcm-v1`, `.mkv`) with zero declared feature loss. Cannot silently fall through to consumer MP4 output.
+
+|Exact-Major Contract
+|A versioned JSON schema identifier of the form `synapse.video.<name>/v1` where `synapse-video-gui` requires an exact schema match and exact allowed key sets, failing closed on any unknown field or major version mismatch (`contract.major-unsupported`).
+
+|Façade (`synapse-video`)
+|The single administrator-selected absolute CLI executable invoked via direct `QProcess` `argv`. It owns media inspection, silence analysis, timeline mutation, lock/registry verification, sandbox execution, rendering, and publication.
+
+|Pinned Locale Inventory
+|The exact 64-locale list in `localization/LOCALIZATION-LOCALES.json` mirrored in `gui/i18n/locales.txt` and compiled into `:/i18n/synapse-video-gui_<locale>.qm`. `en_US` is authoritative; the remaining 63 catalogs are generated development fallbacks.
+
+|Plan-ID-Bound Consent
+|Explicit keyboard-accessible authorization (`lossConsent`) tied specifically to the active `m_deliveryPlanId` SHA-256 digest plus a final confirmation dialog. Any new plan or profile change clears consent.
+
+|Preimage
+|Cryptographic identity binding the exact prior state of a source (`id`, `content_sha256`, `size_bytes`) or canonical project (`project_id`, `revision_id`, `content_id`) before an operation or read-only projection is accepted.
+
+|Proposal Overlay
+|Read-only visual highlights drawn over the waveform in `TimelineOverviewWidget` showing provider-authored `proposed_removal_range` intervals (`Remove` vs `Keep`). Overlays do not enter `waveform_id` or `timeline_projection_id`.
+
+|Provider Lock (`provider-lock.json`)
+|A private, uid-owned, single-link, non-symlink JSON file (`synapse.video.provider-lock/v1`, mode `0600`-compatible) pinning provider binaries, budgets, sandbox profile, sandbox tools, and qualification record IDs.
+
+|Reconcile-Only Latch
+|Safety state entered when a mutating apply terminates ambiguously (`retry: "reconcile-only"`, `commit_state: "ambiguous"`, crash, or protocol failure). Disables apply retries and exposes only read-only `project reconcile` or `delivery reconcile`.
+
+|Release Profile (`release-v1`)
+|Default frozen Silence Cut profile (`org.synapse.video.media-profile.silence-cut-release`, combination `input.mp4-h264-aac-cfr-v1`) targeting consumer MP4 output (`consumer-mp4-h264-aac-v1`, `.mp4`) after source qualification.
+
+|Review Intent (`silence-review-intent/v1`)
+|A private, mode-`0600`, `O_EXCL` JSON file written by `CutReviewModel` recording an explicit `include` or `exclude` disposition for every provider-authored `observation_id` so the façade can re-plan without repeating silence analysis.
+
+|Sandbox Profile (`org.synapse.video.sandbox.provider-bounded-v1`)
+|The pinned Linux execution sandbox enforced by `synapse-video` via `org.freedesktop.systemd-run` and `org.containers.bubblewrap` (1 GiB RAM, 0 swap, 64 tasks, 800% CPU, 7 namespaces, private `/tmp` and `/run`, read-only host root, dropped capabilities, inherited-descriptor-only writes) and pre-validated by `PreviewSessionClient`.
+
+|Timeline Overview (`timeline-overview/v1`)
+|Read-only provider-derived payload containing a 512-bin signed-16 peak waveform, canonical timeline segments, transitions, and SHA-256 content identities verified and painted by `TimelineOverviewWidget`.
+|===

@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+[[section-deployment-view]]
+== Deployment View
+
+=== Local Workstation & Offscreen CI Topology
+
+`synapse-video-gui` runs entirely locally on a single `x86_64` Linux host with zero network services or background daemons. It has no distribution package or system installation target at `develop@8d12736`; both interactive developer runs and automated CI runs execute binaries directly from `build/`.
+
+image::../../c4/images/04-deployment.svg[C4 Deployment diagram showing Linux Host running build/synapse-video-gui with QTemporaryDir, invoking sanitized synapse-video facade and systemd-run plus bubblewrap bounded provider sandbox, with local private storage and Wayland/X11 or offscreen QPA,width=760]
+
+=== Node & Boundary Mapping
+
+[cols="2,3,4",options="header"]
+|===
+|Node / Artifact |Runtime Environment |Responsibilities & Isolation
+
+|`build/synapse-video-gui`
+|User desktop session (Wayland/X11) or CI (`QT_QPA_PLATFORM=offscreen`)
+|Single hardened PIE binary (`-fstack-protector-strong`, `-Wl,-z,relro,-z,now -pie`) embedding 64 `.qm` catalogs via Qt RCC (`SOURCE_DATE_EPOCH=1`). Owns `QTemporaryDir` for ephemeral plans and mode-`0600` review intents.
+
+|`synapse-video` Child Process
+|Sanitized `QProcess` (`HOME=/nonexistent`, `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`, `PATH=/usr/bin`, `TZ=UTC`, `cwd=/`, `ResetSignalHandlers \| DisableCoreDumps`)
+|Administrator-selected absolute executable. Authoritatively verifies provider lock/registry hashes, executes canonical project/delivery mutations, and constructs the provider sandbox.
+
+|Provider Sandbox Scope (`org.synapse.video.sandbox.provider-bounded-v1`)
+|`org.freedesktop.systemd-run` (`systemd-user-scope-v1`) + `org.containers.bubblewrap`
+|Enforces `1 GiB` RAM max, `0` swap, `64` tasks max, `800%` CPU quota, private network namespace, 7 namespaces (`cgroup`, `ipc`, `mount`, `network`, `pid`, `user`, `uts`), `host-read-only` root, `private-tmpfs` on `/tmp` and `/run`, `drop-all` capabilities, `no_new_privileges`, `parent_death=kill`, `control-group` scope kill, and `inherited-descriptors-only` writes.
+
+|Local Private Filesystem
+|User-owned POSIX filesystem
+|Read-only source file, private `0700` project directory (`HEAD`, `revisions/sha256/*`, `receipts/sha256/*`), private `0600` non-symlink `provider-lock.json`, and new no-overwrite `0600` outputs + `.synapse-video-receipts/*.json`.
+
+|Display & Audio / Test Harnesses
+|Qt 6 QPA + Qt Multimedia (`QAudioSink`, `256 KiB` buffer) or `build/test-*`
+|Interactive playback targets the host compositor and default audio device (unqualified). Automated tests (`test-contract-client`, `test-preview-e2e`, `test-guided-e2e`) run under `QT_QPA_PLATFORM=offscreen` with PCM discarded.
+|===
+
+=== Build & Qualification Artifacts
+
+[cols="2,4",options="header"]
+|===
+|Make Target / Binary |Purpose
+
+|`make check`
+|Runs `tools/check-i18n.py` (64-locale manifest parity, 214 finished `en_US` messages) and `tools/check-source.py` (zero shell/`ffmpeg`/`ffprobe` invocations).
+
+|`build/synapse-video-gui`
+|Main interactive prototype executable (`make all`).
+
+|`build/test-contract-client`
+|Offscreen QtTest suite (`make test FACADE=/absolute/path/to/synapse-video`) plus Arabic RTL and invalid-locale smoke runs.
+
+|`build/test-preview-e2e`
+|Separately invoked offscreen E2E against a real pinned preview provider (`make test-preview-e2e`).
+
+|`build/test-guided-e2e` & `tools/qualify_guided_review.py`
+|Two-run offscreen synthetic fixture qualifier for `release-v1` (including 60 fps `input.frame-rate` refusal) and `development` profiles (`make test-guided-e2e`).
+|===

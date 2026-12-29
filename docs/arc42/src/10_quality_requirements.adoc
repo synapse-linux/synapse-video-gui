@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MIT
+[[section-quality-scenarios]]
+== Quality Requirements
+
+=== Quality Tree
+
+The quality tree follows ISO/IEC 25010 characteristics prioritized for an unqualified local prototype projecting safety-critical media workflows:
+
+[source,text]
+----
+Synapse Video GUI Quality (ISO/IEC 25010)
+├── Security & Isolation
+│   ├── Single-façade direct-argv execution (0 shell / 0 ffmpeg / 0 ffprobe)
+│   ├── Pre-validated sandbox lock (provider-bounded-v1, 2 tools, 2 qual IDs)
+│   └── Private non-symlink files (0600 O_EXCL review intents & outputs)
+├── Functional Suitability & Integrity
+│   ├── Duplicate-key rejection & exact-major /v1 contract enforcement
+│   ├── Client-side canonical SHA-256 overview/waveform/timeline verification
+│   └── Exact release-v1 qualification & 60 fps refusal without project writes
+├── Reliability & Recoverability
+│   ├── Monotonic JSONL sequence & bounded buffer/pipe ceilings
+│   ├── Plan-ID-bound lossy consent & immediate authorization retirement
+│   └── Reconcile-only ambiguity latch (0 blind apply retries)
+├── Usability & Accessibility
+│   ├── 64 pinned locale catalogs (en_US authoritative + RTL direction)
+│   └── Deterministic tab order, keyboard Remove/Keep & accessible metadata
+└── Reproducibility & Maintainability
+    ├── Deterministic two-run identities & byte-identical mode-0600 outputs
+    └── Hardened C++17 strict build (-Werror, RELRO/NOW, PIE, SOURCE_DATE_EPOCH)
+----
+
+=== Quality Scenarios
+
+[cols="2,3,3,3",options="header"]
+|===
+|Category |Stimulus & Environment |Expected Response |Measure
+
+|Security (Source Boundary)
+|Developer edits `gui/*.cpp` and runs `make check`.
+|`tools/check-source.py` scans all `gui/*.cpp` files and confirms `QProcess` usage in `gui/contract_client.h` with zero shell or media-engine calls.
+|`shell_invocations=0`, `media_engine_invocations=0`, exit code `0`.
+
+|Security (Sandbox Lock Gate)
+|Preview launch is invoked with a tampered, symlinked, group-readable, or unrecognized-qualification-ID `provider-lock.json`.
+|`PreviewSessionClient::loadExpectedProvider()` refuses before allocating any pipe or spawning `synapse-video`.
+|`rejectsUnrecognizedSandboxQualificationRecord` passes in `build/test-contract-client`; `0` child processes started.
+
+|Functional Integrity (Strict JSON & Overview)
+|Provider returns a terminal JSON or preview event containing duplicate keys (including `\u0073chema`), a `/v2` schema, or a malformed/mismatched `timeline-overview/v1` payload.
+|`StrictJsonScanner` and `TimelineOverviewWidget::setOverview()` reject fail-closed without advancing UI state; active processes are killed.
+|`rejectsDuplicateMembers`, `rejectsWrongMajor`, `rejectsDuplicateMembersOnPreviewEventStream`, and `rejectsMalformedProviderTimelineOverview` pass in `build/test-contract-client`.
+
+|Reliability (Lossy Consent & Ambiguity Recovery)
+|Release consumer MP4 delivery plan declares two `approximated` outcomes, or an apply fails ambiguously (`retry: "reconcile-only"` / `commit_state: "ambiguous"`).
+|Export stays blocked until keyboard consent binds the exact `plan_id`; any new plan clears consent; ambiguous writes disable retry and enable read-only reconciliation only.
+|`preservesReconcileOnlyError`, `qualifiesReleaseProfileBeforeProjectInitialization`, and `test-guided-e2e` pass (`0` unintended retries; durable receipt matches exact `actual_feature_loss`).
+
+|Reliability (Bounded Live Preview)
+|Real pinned preview provider streams a 1-second range through `synapse-video preview playback` under `QT_QPA_PLATFORM=offscreen`.
+|`PreviewSessionClient` enforces negotiated RGB24/PCM ceilings, slices complete frames into `QImage`, drains PCM offscreen, and verifies correlated `preview-close-receipt/v1`.
+|`build/test-preview-e2e` (`playsOneSecondFromRealPinnedFacade`) delivers 25 RGB24 frames, verified receipt, `0` partial frames or overflow.
+
+|Reproducibility (Two-Run Guided Flow)
+|`tools/qualify_guided_review.py` runs `build/test-guided-e2e` twice in `release-v1` (and `development`) mode against synthetic 5-second CFR25 fixtures plus one 60 fps refusal fixture.
+|Both runs complete review, re-plan, proposal preview, apply, refreshed overview, full preview, and export; 60 fps source refuses `input.frame-rate` with an empty project directory.
+|`Totals: 4 passed, 0 failed, 0 skipped` (`release-v1`) / `3 passed, 0 failed, 1 skipped` (`development`); identical `source_sha256`, `waveform_id`, `initial/committed_timeline_projection_id`, `project_content_id`, and byte-identical mode-`0600` output.
+
+|Usability & Localization
+|Build compiles 64 pinned locale catalogs; CI runs `make check` and `make test` under `QT_QPA_PLATFORM=offscreen`.
+|All 64 pinned IDs match `localization/LOCALIZATION-LOCALES.json`; `en_US` has zero unfinished strings; `--locale ar` sets RTL direction; `--locale invalid_LOCALE` falls back to `en_US`.
+|`tools/check-i18n.py` reports `RESULT=PASS locales=64 en_US_messages=214`; all 16 QtTest slots in `build/test-contract-client` (15 baseline + `rejectsUnrecognizedSandboxQualificationRecord` from `de9e34a`) plus Arabic RTL and invalid-locale `--smoke-test` pass with exit `0`.
+|===
