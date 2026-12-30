@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 #include "preview_session_client.h"
 
 #include <QJsonObject>

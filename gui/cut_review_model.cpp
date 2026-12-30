@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 #include "cut_review_model.h"
 
 #include <QFile>

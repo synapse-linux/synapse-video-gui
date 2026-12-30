@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: MIT
 from __future__ import annotations
 import argparse
 import xml.etree.ElementTree as ET

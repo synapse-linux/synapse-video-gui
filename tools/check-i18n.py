@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: MIT
 from __future__ import annotations
 import json,xml.etree.ElementTree as ET
 from pathlib import Path

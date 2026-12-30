@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: MIT
 import re
 from pathlib import Path
 root=Path(__file__).resolve().parent.parent

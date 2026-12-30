@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: MIT
 """Qualify development or release GUI Silence Cut flows against one synthetic fixture."""
 from __future__ import annotations
 

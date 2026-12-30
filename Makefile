@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 CXX ?= c++
 PYTHON ?= python3
 QMAKE6 ?= qmake6
